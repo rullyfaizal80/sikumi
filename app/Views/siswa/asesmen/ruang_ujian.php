@@ -46,12 +46,17 @@
             <small><?= esc($jadwal['nama_ujian'] ?? 'Ujian Aktif') ?></small>
         </div>
         <div class="d-flex align-items-center">
+            <!-- FALLBACK TOMBOL IPAD (Menonaktifkan sensor blokir saat diklik) -->
+            <a href="<?= esc($jadwal['link_gform']) ?>" target="_blank" onclick="isProctorMode = true;" class="btn btn-sm btn-warning font-weight-bold mr-3 shadow-sm">
+                <i class="fas fa-external-link-alt mr-1"></i> Akses via Tab Baru (Khusus iPad)
+            </a>
+            
             <div class="timer-box mr-3">
                 <i class="far fa-clock mr-1"></i> <span id="timeRemaining">Menghitung...</span>
             </div>
             <button id="btnSelesai" class="btn btn-sm btn-outline-light">
-    Selesai / Keluar
-</button>
+                Selesai / Keluar
+            </button>
         </div>
     </div>
 
@@ -72,7 +77,7 @@
         // 1. TOMBOL MULAI (DENGAN FALLBACK IPAD)
         btnStart.addEventListener("click", function() {
             let elem = document.documentElement;
-            // Coba masuk fullscreen (iPad Safari kadang menolak ini, jadi kita gunakan try-catch agar tidak error)
+            // Coba masuk fullscreen (iPad Safari kadang menolak ini, jadi gunakan try-catch)
             try {
                 if (elem.requestFullscreen) { elem.requestFullscreen(); } 
                 else if (elem.webkitRequestFullscreen) { elem.webkitRequestFullscreen(); }
@@ -86,13 +91,12 @@
             examFrame.style.display = "block";
         });
 
-        // 2.5 TOMBOL SELESAI UJIAN (MENGGUNAKAN SWEETALERT)
+        // 2. TOMBOL SELESAI UJIAN (MENGGUNAKAN SWEETALERT)
         const btnSelesai = document.getElementById("btnSelesai");
         if (btnSelesai) {
             btnSelesai.addEventListener("click", function(e) {
                 e.preventDefault();
                 
-                // Gunakan SweetAlert yang merender di dalam HTML (aman dari sensor blokir)
                 Swal.fire({
                     title: 'Yakin ingin keluar?',
                     text: 'Pastikan Anda sudah menekan tombol KIRIM pada Google Form sebelum keluar!',
@@ -104,19 +108,13 @@
                     cancelButtonText: 'Batal'
                 }).then((result) => {
                     if (result.isConfirmed) {
-                        // Jika yakin, arahkan ke route selesai_ujian
                         window.location.href = "<?= base_url('siswa/asesmen/selesai-ujian/' . $jadwal['id']) ?>";
                     }
                 });
             });
         }
 
-        // ====================================================================================
-        // KITA MENGHAPUS SENSOR FULLSCREEN. 
-        // Siswa tidak akan diganggu jika layar keluar fullscreen akibat Pop-up Google Form.
-        // ====================================================================================
-
-        // 2. DETEKSI PINDAH TAB / MINIMIZE BROWSER -> BLOKIR PERMANEN
+        // 3. DETEKSI PINDAH TAB / MINIMIZE BROWSER -> BLOKIR PERMANEN
         function triggerBlock() {
             if (isProctorMode) return; 
 
@@ -138,11 +136,10 @@
         }
 
         document.addEventListener("visibilitychange", function() {
-            // Ini didukung di Windows, Chromebook, dan iOS Safari
             if (document.hidden) triggerBlock();
         });
 
-        // 3. BLOKIR SHORTCUT & MODE PENGAWAS (Ctrl + Shift + X)
+        // 4. BLOKIR SHORTCUT & MODE PENGAWAS (Ctrl + Shift + X)
         document.addEventListener("keydown", function(e) {
             if (e.ctrlKey && e.shiftKey && (e.key === "X" || e.key === "x")) {
                 e.preventDefault();
@@ -164,7 +161,7 @@
             if (e.ctrlKey && (e.key === "I" || e.key === "i" || e.key === "C" || e.key === "c" || e.key === "V" || e.key === "v")) { e.preventDefault(); return false; }
         });
 
-        // 4. TIMER MUNDUR
+        // 5. TIMER MUNDUR
         let sisaWaktuDetik = parseInt("<?= $sisa_waktu_detik ?>");
         const timerInterval = setInterval(function() {
             if (sisaWaktuDetik <= 0) {
