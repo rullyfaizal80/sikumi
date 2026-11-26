@@ -411,3 +411,6 @@ $routes->post('asesmen/admin/toggle-status/(:num)', 'Asesmen::toggle_status/$1')
 $routes->get('asesmen/admin/info', 'Asesmen::info_asesmen');
 $routes->post('asesmen/admin/update-info', 'Asesmen::update_info_asesmen');
 $routes->get('siswa/asesmen/info', 'SiswaAsesmen::info');
+
+$routes->get('guru/nilai-asas', 'NilaiAsasController::index');
+$routes->post('guru/nilai-asas/simpan', 'NilaiAsasController::simpanNilai');
