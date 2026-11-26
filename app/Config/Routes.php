@@ -414,3 +414,5 @@ $routes->get('siswa/asesmen/info', 'SiswaAsesmen::info');
 
 $routes->get('guru/nilai-asas', 'NilaiAsasController::index');
 $routes->post('guru/nilai-asas/simpan', 'NilaiAsasController::simpanNilai');
+
+$routes->get('siswa/nilai-asas', 'NilaiAsasSiswaController::index');
