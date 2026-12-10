@@ -12,22 +12,26 @@ class RekapSekolahController extends BaseController
         $db      = Database::connect();
         $request = \Config\Services::request();
 
-        // =========================================================
-        // 1. AMBIL FILTER DARI URL (GET)
+       // =========================================================
+        // 1. AMBIL FILTER DARI URL (GET) & TENTUKAN TAHUN AJARAN
         // =========================================================
         $tipe_filter = $request->getGet('tipe_filter') ?? 'bulan';
         $bulan       = $request->getGet('bulan') ?? date('m');
         $semester    = $request->getGet('semester') ?? 'ganjil';
-        $tahun       = $request->getGet('tahun') ?? date('Y');
+        $tahun       = (int)($request->getGet('tahun') ?? date('Y'));
 
-        // Tentukan Array Bulan berdasarkan filter[cite: 3]
+        // Tentukan Array Bulan, Semester DB, dan Format Tahun Ajaran (misal: 2026/2027)
         if ($tipe_filter === 'semester') {
             if ($semester === 'ganjil') {
-                $bulan_array = ['07', '08', '09', '10', '11', '12'];
+                $bulan_array    = ['07', '08', '09', '10', '11', '12'];
+                $semesterDb     = 'Ganjil';
+                $tahunAjaranStr = $tahun . '/' . ($tahun + 1);
             } else {
-                $bulan_array = ['01', '02', '03', '04', '05', '06'];
+                $bulan_array    = ['01', '02', '03', '04', '05', '06'];
+                $semesterDb     = 'Genap';
+                $tahunAjaranStr = ($tahun - 1) . '/' . $tahun;
             }
-            // Jumlahkan total hari efektif di semester tersebut[cite: 3]
+            // Jumlahkan total hari efektif di semester tersebut
             $cekHari = $db->table('hari_efektif')
                           ->whereIn('bulan', $bulan_array)
                           ->where('tahun', $tahun)
@@ -35,7 +39,11 @@ class RekapSekolahController extends BaseController
                           ->get()->getRowArray();
             $hariEfektif = $cekHari['jumlah_hari'] ? (int) $cekHari['jumlah_hari'] : 0;
         } else {
-            $bulan_array = [$bulan];
+            $bulan_array    = [$bulan];
+            $isGanjil       = in_array($bulan, ['07', '08', '09', '10', '11', '12']);
+            $semesterDb     = $isGanjil ? 'Ganjil' : 'Genap';
+            $tahunAjaranStr = $isGanjil ? $tahun . '/' . ($tahun + 1) : ($tahun - 1) . '/' . $tahun;
+
             $cekHari = $db->table('hari_efektif')
                           ->where('bulan', $bulan)
                           ->where('tahun', $tahun)
@@ -43,10 +51,24 @@ class RekapSekolahController extends BaseController
             $hariEfektif = $cekHari ? (int) $cekHari['jumlah_hari'] : 0;
         }
 
+        // Cari ID Tahun Ajaran yang cocok dengan periode filter
+        $cekTahunAjaran = $db->table('academic_years')
+                             ->where('academic_year', $tahunAjaranStr)
+                             ->where('semester', $semesterDb)
+                             ->get()->getRowArray();
+
+        if (!$cekTahunAjaran) {
+            $cekTahunAjaran = $db->table('academic_years')->where('is_active', 1)->get()->getRowArray();
+        }
+        $idTahunAjaran = $cekTahunAjaran ? (int)$cekTahunAjaran['id'] : 0;
+
         // =========================================================
         // 2. LOGIKA REKAP ABSENSI (Dari AbsensiController Lama)
         // =========================================================
-        $daftarRombel = $db->table('class_rombel')->orderBy('rombel_name', 'ASC')->get()->getResultArray();
+        $daftarRombel = $db->table('class_rombel')
+                           ->where('academic_year_id', $idTahunAjaran)
+                           ->orderBy('rombel_name', 'ASC')
+                           ->get()->getResultArray();
 
         $rekapAbsensi = []; 
         $tingkatCounts = [];
@@ -65,7 +87,7 @@ class RekapSekolahController extends BaseController
             $targetKehadiran = $jumlahSiswa * $hariEfektif;
             $totalTargetSekolah += $targetKehadiran;
 
-            // Hitung Absen berdasarkan Array Bulan[cite: 3]
+            // Hitung Absen berdasarkan Array Bulan
             $absen = $db->table('absensi a')
                         ->join('absensi_details ad', 'a.id = ad.absensi_id')
                         ->select('
@@ -107,7 +129,7 @@ class RekapSekolahController extends BaseController
             $rekapTingkat[$tingkat]['target'] += $targetKehadiran;
         }
 
-        // Ambil SEMUA data hari efektif di tahun tersebut untuk JavaScript AJAX Form[cite: 3]
+        // Ambil SEMUA data hari efektif di tahun tersebut untuk JavaScript AJAX Form
         $allHariEfektif = $db->table('hari_efektif')->where('tahun', $tahun)->get()->getResultArray();
         $hariEfektifList = [];
         foreach ($allHariEfektif as $h) {
@@ -503,14 +525,16 @@ class RekapSekolahController extends BaseController
                             ->select('AVG(nilai) as rata_peminatan')
                             ->where('rombel_id', $rombel_id)
                             ->whereIn('bulan', $bulan_array) 
-                            // ->where('tahun_ajaran', $tahun_ajaran) // Buka jika diperlukan
+                            ->where('tahun_ajaran', $tahunAjaranStr)
+->where('semester', $semesterDb)
                             ->get()->getRowArray();
 
             $praData = $db->table('pramuka_grades')
                             ->select('AVG(nilai) as rata_pramuka')
                             ->where('rombel_id', $rombel_id)
                             ->whereIn('bulan', $bulan_array)
-                            // ->where('tahun_ajaran', $tahun_ajaran) // Buka jika diperlukan
+                            ->where('tahun_ajaran', $tahunAjaranStr)
+->where('semester', $semesterDb)
                             ->get()->getRowArray();
 
             $rekapPemPra[] = [
@@ -537,7 +561,8 @@ class RekapSekolahController extends BaseController
                                 ->select('AVG(nilai) as rata_nilai')
                                 ->where('group_id', $kelompok_id)
                                 ->whereIn('bulan', $bulan_array)
-                                // ->where('tahun_ajaran', $tahun_ajaran) // Buka jika diperlukan
+                                ->where('tahun_ajaran', $tahunAjaranStr)
+->where('semester', $semesterDb)
                                 ->get()->getRowArray();
 
                 $rekapEskul[] = [
@@ -551,17 +576,6 @@ class RekapSekolahController extends BaseController
         // =========================================================
         // 3H. LOGIKA REKAP NILAI SUMATIF (Seluruh Sekolah & Filter BK)
         // =========================================================
-        
-        // 1. Dapatkan ID Tahun Ajaran
-        $idTahunAjaran = $tahunAktifId ?? ($tahun_ajaran_id ?? 0);
-        if ($idTahunAjaran == 0 && isset($tahun) && $db->tableExists('academic_years')) {
-            $cekTahun = $db->table('academic_years')->where('academic_year', $tahun)->orWhere('id', $tahun)->get()->getRowArray();
-            if ($cekTahun) $idTahunAjaran = $cekTahun['id'];
-        }
-        if ($idTahunAjaran == 0 && $db->tableExists('academic_years')) {
-            $cekTahun = $db->table('academic_years')->where('is_active', 1)->get()->getRowArray();
-            if ($cekTahun) $idTahunAjaran = $cekTahun['id'];
-        }
 
         $daftarMapel = [];
         $mapelDitemukan = []; 
@@ -841,7 +855,7 @@ class RekapSekolahController extends BaseController
     
 
     // =========================================================
-    // 5. METHOD CRUD HARI EFEKTIF (Dipindah dari AbsensiController)[cite: 3]
+    // 5. METHOD CRUD HARI EFEKTIF (Dipindah dari AbsensiController)
     // =========================================================
     public function setHari()
     {

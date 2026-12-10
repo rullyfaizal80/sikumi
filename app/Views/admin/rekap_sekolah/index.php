@@ -35,8 +35,8 @@
         /* Tema khusus tabel kepatuhan/spiritual agar beda warna headingnya */
         table.table-kepatuhan th { background-color: #f1daeb; border-bottom: 3px solid #d4abc9; }
         
-        .col-kelas { font-weight: 600; text-align: left !important; background-color: #f8f9fa; }
-        .col-kelas-kepatuhan { font-weight: 600; text-align: left !important; background-color: #fdf5f9; }
+        .col-kelas { font-weight: 600; text-align: center !important; background-color: #f8f9fa; }
+        .col-kelas-kepatuhan { font-weight: 600; text-align: center !important; background-color: #fdf5f9; }
         .col-rata { background-color: #eaf3fa; font-weight: bold; text-align: left !important; }
         .col-rata-kepatuhan { background-color: #f1daeb; font-weight: bold; text-align: left !important; }
         
@@ -70,8 +70,9 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
                 <h4 class="mb-0 fw-bold" style="color: #2c3e50;">
-                    <i class="fas fa-chart-line me-2" style="color: #FF9F00;"></i> Laporan Dashboard Bulanan
-                </h4>
+    <i class="fas fa-chart-line me-2" style="color: #FF9F00;"></i> 
+    <?= $tipe_filter == 'semester' ? 'Laporan Dashboard Semesteran' : 'Laporan Dashboard Bulanan' ?>
+</h4>
             </div>
             <div class="d-flex gap-2">
                 <button onclick="window.print()" class="btn btn-outline-primary btn-sm fw-bold">
@@ -98,45 +99,47 @@
                         <h6 class="mb-0 fw-bold" style="font-size: 13px;"><i class="fas fa-filter me-1"></i> Filter Laporan</h6>
                     </div>
                     <div class="card-body p-3">
-                        <form action="<?= base_url('admin/rekap-sekolah') ?>" method="GET" class="row align-items-end g-2">
-                            <div class="col-md-3">
-                                <label class="small fw-bold mb-1">Tipe Laporan</label>
-                                <select name="tipe_filter" id="tipe_filter" class="form-select form-select-sm" onchange="toggleFilter()">
-                                    <option value="bulan" <?= $tipe_filter == 'bulan' ? 'selected' : '' ?>>Bulanan</option>
-                                    <option value="semester" <?= $tipe_filter == 'semester' ? 'selected' : '' ?>>Satu Semester</option>
-                                </select>
-                            </div>
-                            
-                            <div class="col-md-3" id="box_bulan">
-                                <label class="small fw-bold mb-1">Bulan</label>
-                                <select name="bulan" class="form-select form-select-sm">
-                                    <?php 
-                                        $namaBulan = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni','07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
-                                        foreach ($namaBulan as $angka => $nama): 
-                                    ?>
-                                        <option value="<?= $angka ?>" <?= ($bulan == $angka) ? 'selected' : '' ?>><?= $nama ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
+                        <form id="form_filter_laporan" action="<?= base_url('admin/rekap-sekolah') ?>" method="GET" class="row align-items-end g-2">
+    <div class="col-md-4">
+        <label class="small fw-bold mb-1">Tipe Laporan</label>
+        <select name="tipe_filter" id="tipe_filter" class="form-select form-select-sm" onchange="handleTipeChange()">
+            <option value="bulan" <?= $tipe_filter == 'bulan' ? 'selected' : '' ?>>Bulanan</option>
+            <option value="semester" <?= $tipe_filter == 'semester' ? 'selected' : '' ?>>Semesteran</option>
+        </select>
+    </div>
+    
+    <div class="col-md-4" id="box_bulan" style="<?= $tipe_filter == 'semester' ? 'display: none;' : '' ?>">
+        <label class="small fw-bold mb-1">Bulan</label>
+        <select name="bulan" class="form-select form-select-sm" onchange="submitFilter()">
+            <?php 
+                $namaBulan = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni','07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
+                foreach ($namaBulan as $angka => $nama): 
+            ?>
+                <option value="<?= $angka ?>" <?= ($bulan == $angka) ? 'selected' : '' ?>><?= $nama ?></option>
+            <?php endforeach; ?>
+        </select>
+    </div>
 
-                            <div class="col-md-3" id="box_semester" style="display: none;">
-                                <label class="small fw-bold mb-1">Semester</label>
-                                <select name="semester" class="form-select form-select-sm">
-                                    <option value="ganjil" <?= $semester == 'ganjil' ? 'selected' : '' ?>>Ganjil (Jul - Des)</option>
-                                    <option value="genap" <?= $semester == 'genap' ? 'selected' : '' ?>>Genap (Jan - Jun)</option>
-                                </select>
-                            </div>
+    <div class="col-md-4" id="box_semester" style="<?= $tipe_filter == 'semester' ? '' : 'display: none;' ?>">
+        <label class="small fw-bold mb-1">Semester</label>
+        <select name="semester" class="form-select form-select-sm" onchange="submitFilter()">
+            <option value="ganjil" <?= $semester == 'ganjil' ? 'selected' : '' ?>>Ganjil (Jul - Des)</option>
+            <option value="genap" <?= $semester == 'genap' ? 'selected' : '' ?>>Genap (Jan - Jun)</option>
+        </select>
+    </div>
 
-                            <div class="col-md-3">
-                                <label class="small fw-bold mb-1">Tahun</label>
-                                <input type="number" name="tahun" class="form-control form-control-sm" value="<?= esc($tahun) ?>" required>
-                            </div>
-                            <div class="col-md-3">
-                                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
-                                    <i class="fas fa-search me-1"></i> Tampilkan
-                                </button>
-                            </div>
-                        </form>
+    <div class="col-md-4">
+        <label class="small fw-bold mb-1">Tahun</label>
+        <select name="tahun" class="form-select form-select-sm" onchange="submitFilter()">
+            <?php 
+                $tahunSekarang = date('Y');
+                for ($y = $tahunSekarang - 2; $y <= $tahunSekarang + 2; $y++): 
+            ?>
+                <option value="<?= $y ?>" <?= $y == $tahun ? 'selected' : '' ?>><?= $y ?></option>
+            <?php endfor; ?>
+        </select>
+    </div>
+</form>
                     </div>
                 </div>
             </div>
@@ -195,13 +198,15 @@
                 <div>
                     <img src="<?= base_url('assets/img/logo_kaldik1.png') ?>" alt="Logo Yayasan" style="height: 85px; width: auto; object-fit: contain;">
                 </div>
-                <div class="text-center px-2">
-                    <h4 class="mb-0 fw-bold">LAPORAN DASHBOARD BULANAN</h4>
-                    <h5 class="mb-0 fw-bold">MIMHA TSANAWIYAH INFORMATIKA</h5>
-                    <p class="mt-1 fw-bold text-secondary" style="font-size: 13px;">
-                        Periode: <?= $tipe_filter == 'semester' ? "Semester " . ucfirst($semester) : "Bulan " . $namaBulan[$bulan] ?> Tahun <?= $tahun ?>
-                    </p>
-                </div>
+               <div class="text-center px-2">
+    <h4 class="mb-0 fw-bold">
+        <?= $tipe_filter == 'semester' ? 'LAPORAN DASHBOARD SEMESTERAN' : 'LAPORAN DASHBOARD BULANAN' ?>
+    </h4>
+    <h5 class="mb-0 fw-bold">MTS INFROMATIKA MIMHA</h5>
+    <p class="mt-1 fw-bold text-secondary" style="font-size: 16px;">
+        Periode: <?= $tipe_filter == 'semester' ? "Semester " . ucfirst($semester) : "Bulan " . $namaBulan[$bulan] ?> Tahun <?= $tahun ?>
+    </p>
+</div>
                 <div>
                     <img src="<?= base_url('assets/img/logo_kaldik2.png') ?>" alt="Logo MTs" style="height: 85px; width: auto; object-fit: contain;">
                 </div>
@@ -270,7 +275,7 @@
                         <!-- Rata-rata Total Absensi -->
                         <?php if (!empty($rekapAbsensi)): ?>
                         <tr>
-                            <td class="col-rata py-2">Rata-rata Sekolah</td>
+                            <td class="col-kelas">Rata-rata Sekolah</td>
                             <td class="bg-tosca"><?= number_format($avg_h ?? 0, 2, ',', '.') ?>%</td>
                             <td class="bg-tosca"><?= number_format($avg_s ?? 0, 2, ',', '.') ?>%</td>
                             <td class="bg-tosca"><?= number_format($avg_i ?? 0, 2, ',', '.') ?>%</td>
@@ -864,19 +869,29 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function toggleFilter() {
-            var tipe = document.getElementById('tipe_filter').value;
-            if (tipe === 'semester') {
-                document.getElementById('box_bulan').style.display = 'none';
-                document.getElementById('box_semester').style.display = 'block';
-            } else {
-                document.getElementById('box_bulan').style.display = 'block';
-                document.getElementById('box_semester').style.display = 'none';
-            }
-        }
-        
-        document.addEventListener("DOMContentLoaded", function() {
-            toggleFilter();
-        });
+    var tipe = document.getElementById('tipe_filter').value;
+    if (tipe === 'semester') {
+        document.getElementById('box_bulan').style.display = 'none';
+        document.getElementById('box_semester').style.display = 'block';
+    } else {
+        document.getElementById('box_bulan').style.display = 'block';
+        document.getElementById('box_semester').style.display = 'none';
+    }
+}
+
+function submitFilter() {
+    document.getElementById('form_filter_laporan').submit();
+}
+
+function handleTipeChange() {
+    toggleFilter();
+    submitFilter();
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    toggleFilter();
+    updateHariInput();
+});
 
         async function updateHariInput() {
             const selectBulan = document.getElementById('input_bulan').value;
