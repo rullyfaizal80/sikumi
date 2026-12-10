@@ -11,11 +11,26 @@
     <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
     
     <style>
-        /* Mengunci ukuran body agar tidak menyusut dan tata letak tidak hancur di HP */
-        body { background-color: #f4f7f6; font-family: 'Open Sans', sans-serif; color: #333; min-width: 960px; overflow-x: auto; }
+        /* Pindahkan overflow-x ke html agar sticky di body berjalan mulus */
+        html { overflow-x: auto; }
+        body { background-color: #f4f7f6; font-family: 'Open Sans', sans-serif; color: #333; min-width: 960px; }
         
-        /* Area Kontrol (Filter & Set Hari) - Sembunyikan saat dicetak */
-        .control-panel { width: 900px; margin: 20px auto; }
+        /* Area Header Kontrol */
+        .control-panel { width: 900px; margin: 20px auto 0 auto; }
+
+        /* Membuat Filter Laporan & Input Hari Efektif tetap freeze di atas saat di-scroll */
+        .sticky-controls {
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            width: 900px;
+            margin: 0 auto 15px auto;
+            background-color: #f4f7f6;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
         .card-custom { border: none; border-radius: 8px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05); }
         .card-header-custom { background-color: #f8f9fa; border-bottom: 2px solid #e9ecef; border-radius: 8px 8px 0 0; padding: 10px 15px; }
         
@@ -51,7 +66,7 @@
         @media print {
             body { background: none; padding: 0; min-width: auto; }
             .control-panel, .rapor-wrapper { background: none; padding: 0; margin: 0; width: 100%; }
-            .control-panel { display: none !important; } /* Sembunyikan form filter saat print */
+            .control-panel, .sticky-controls { display: none !important; } /* Sembunyikan form filter saat print */
             .rapor-container { box-shadow: none; border-top: 8px solid #1976d2 !important; padding: 0; max-width: 100%; }
             .section-title { background-color: #0d47a1 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             table.data-table th, table.data-table td { border: 1px solid #000000 !important; } 
@@ -64,15 +79,15 @@
 <body>
 
     <!-- ========================================================================= -->
-    <!-- AREA KONTROL (FILTER & SET HARI) - AKAN HILANG SAAT DICETAK               -->
+    <!-- HEADER KONTROL & NOTIFIKASI - AKAN HILANG SAAT DICETAK                    -->
     <!-- ========================================================================= -->
     <div class="control-panel">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
                 <h4 class="mb-0 fw-bold" style="color: #2c3e50;">
-    <i class="fas fa-chart-line me-2" style="color: #FF9F00;"></i> 
-    <?= $tipe_filter == 'semester' ? 'Laporan Dashboard Semesteran' : 'Laporan Dashboard Bulanan' ?>
-</h4>
+                    <i class="fas fa-chart-line me-2" style="color: #FF9F00;"></i> 
+                    <?= $tipe_filter == 'semester' ? 'Laporan Dashboard Semesteran' : 'Laporan Dashboard Bulanan' ?>
+                </h4>
             </div>
             <div class="d-flex gap-2">
                 <button onclick="window.print()" class="btn btn-outline-primary btn-sm fw-bold">
@@ -90,8 +105,13 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         <?php endif; ?>
+    </div>
 
-        <div class="row mb-4 g-3">
+    <!-- ========================================================================= -->
+    <!-- AREA STICKY (FILTER & SET HARI) - TETAP FREEZE DI ATAS SAAT SCROLL        -->
+    <!-- ========================================================================= -->
+    <div class="sticky-controls">
+        <div class="row g-3">
             <!-- Filter Laporan -->
             <div class="col-md-8">
                 <div class="card card-custom h-100">
@@ -100,46 +120,46 @@
                     </div>
                     <div class="card-body p-3">
                         <form id="form_filter_laporan" action="<?= base_url('admin/rekap-sekolah') ?>" method="GET" class="row align-items-end g-2">
-    <div class="col-md-4">
-        <label class="small fw-bold mb-1">Tipe Laporan</label>
-        <select name="tipe_filter" id="tipe_filter" class="form-select form-select-sm" onchange="handleTipeChange()">
-            <option value="bulan" <?= $tipe_filter == 'bulan' ? 'selected' : '' ?>>Bulanan</option>
-            <option value="semester" <?= $tipe_filter == 'semester' ? 'selected' : '' ?>>Semesteran</option>
-        </select>
-    </div>
-    
-    <div class="col-md-4" id="box_bulan" style="<?= $tipe_filter == 'semester' ? 'display: none;' : '' ?>">
-        <label class="small fw-bold mb-1">Bulan</label>
-        <select name="bulan" class="form-select form-select-sm" onchange="submitFilter()">
-            <?php 
-                $namaBulan = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni','07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
-                foreach ($namaBulan as $angka => $nama): 
-            ?>
-                <option value="<?= $angka ?>" <?= ($bulan == $angka) ? 'selected' : '' ?>><?= $nama ?></option>
-            <?php endforeach; ?>
-        </select>
-    </div>
+                            <div class="col-md-4">
+                                <label class="small fw-bold mb-1">Tipe Laporan</label>
+                                <select name="tipe_filter" id="tipe_filter" class="form-select form-select-sm" onchange="handleTipeChange()">
+                                    <option value="bulan" <?= $tipe_filter == 'bulan' ? 'selected' : '' ?>>Bulanan</option>
+                                    <option value="semester" <?= $tipe_filter == 'semester' ? 'selected' : '' ?>>Semesteran</option>
+                                </select>
+                            </div>
+                            
+                            <div class="col-md-4" id="box_bulan" style="<?= $tipe_filter == 'semester' ? 'display: none;' : '' ?>">
+                                <label class="small fw-bold mb-1">Bulan</label>
+                                <select name="bulan" class="form-select form-select-sm" onchange="submitFilter()">
+                                    <?php 
+                                        $namaBulan = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni','07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
+                                        foreach ($namaBulan as $angka => $nama): 
+                                    ?>
+                                        <option value="<?= $angka ?>" <?= ($bulan == $angka) ? 'selected' : '' ?>><?= $nama ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
 
-    <div class="col-md-4" id="box_semester" style="<?= $tipe_filter == 'semester' ? '' : 'display: none;' ?>">
-        <label class="small fw-bold mb-1">Semester</label>
-        <select name="semester" class="form-select form-select-sm" onchange="submitFilter()">
-            <option value="ganjil" <?= $semester == 'ganjil' ? 'selected' : '' ?>>Ganjil (Jul - Des)</option>
-            <option value="genap" <?= $semester == 'genap' ? 'selected' : '' ?>>Genap (Jan - Jun)</option>
-        </select>
-    </div>
+                            <div class="col-md-4" id="box_semester" style="<?= $tipe_filter == 'semester' ? '' : 'display: none;' ?>">
+                                <label class="small fw-bold mb-1">Semester</label>
+                                <select name="semester" class="form-select form-select-sm" onchange="submitFilter()">
+                                    <option value="ganjil" <?= $semester == 'ganjil' ? 'selected' : '' ?>>Ganjil (Jul - Des)</option>
+                                    <option value="genap" <?= $semester == 'genap' ? 'selected' : '' ?>>Genap (Jan - Jun)</option>
+                                </select>
+                            </div>
 
-    <div class="col-md-4">
-        <label class="small fw-bold mb-1">Tahun</label>
-        <select name="tahun" class="form-select form-select-sm" onchange="submitFilter()">
-            <?php 
-                $tahunSekarang = date('Y');
-                for ($y = $tahunSekarang - 2; $y <= $tahunSekarang + 2; $y++): 
-            ?>
-                <option value="<?= $y ?>" <?= $y == $tahun ? 'selected' : '' ?>><?= $y ?></option>
-            <?php endfor; ?>
-        </select>
-    </div>
-</form>
+                            <div class="col-md-4">
+                                <label class="small fw-bold mb-1">Tahun</label>
+                                <select name="tahun" class="form-select form-select-sm" onchange="submitFilter()">
+                                    <?php 
+                                        $tahunSekarang = date('Y');
+                                        for ($y = $tahunSekarang - 2; $y <= $tahunSekarang + 2; $y++): 
+                                    ?>
+                                        <option value="<?= $y ?>" <?= $y == $tahun ? 'selected' : '' ?>><?= $y ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -198,15 +218,15 @@
                 <div>
                     <img src="<?= base_url('assets/img/logo_kaldik1.png') ?>" alt="Logo Yayasan" style="height: 85px; width: auto; object-fit: contain;">
                 </div>
-               <div class="text-center px-2">
-    <h4 class="mb-0 fw-bold">
-        <?= $tipe_filter == 'semester' ? 'LAPORAN DASHBOARD SEMESTERAN' : 'LAPORAN DASHBOARD BULANAN' ?>
-    </h4>
-    <h5 class="mb-0 fw-bold">MTS INFROMATIKA MIMHA</h5>
-    <p class="mt-1 fw-bold text-secondary" style="font-size: 16px;">
-        Periode: <?= $tipe_filter == 'semester' ? "Semester " . ucfirst($semester) : "Bulan " . $namaBulan[$bulan] ?> Tahun <?= $tahun ?>
-    </p>
-</div>
+                <div class="text-center px-2">
+                    <h4 class="mb-0 fw-bold">
+                        <?= $tipe_filter == 'semester' ? 'LAPORAN DASHBOARD SEMESTERAN' : 'LAPORAN DASHBOARD BULANAN' ?>
+                    </h4>
+                    <h5 class="mb-0 fw-bold">MTS INFROMATIKA MIMHA</h5>
+                    <p class="mt-1 fw-bold text-secondary" style="font-size: 16px;">
+                        Periode: <?= $tipe_filter == 'semester' ? "Semester " . ucfirst($semester) : "Bulan " . $namaBulan[$bulan] ?> Tahun <?= $tahun ?>
+                    </p>
+                </div>
                 <div>
                     <img src="<?= base_url('assets/img/logo_kaldik2.png') ?>" alt="Logo MTs" style="height: 85px; width: auto; object-fit: contain;">
                 </div>
@@ -215,7 +235,7 @@
             <!-- ============================================== -->
             <!-- BAGIAN 1: REKAPITULASI ABSENSI -->
             <!-- ============================================== -->
-            <div class="section-title">1. Laporan Kehadiran (Persentase Absensi Kelas)</div>
+            <div class="section-title">1. Laporan Kehadiran</div>
             
             <?php if ($hariEfektif == 0): ?>
                 <div class="alert alert-warning text-center p-4">
@@ -227,13 +247,21 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th style="width: 180px;">Nama Kelas</th>
-                            <th>Hadir</th>
-                            <th>Sakit</th>
-                            <th>Ijin</th>
-                            <th>Alpa</th>
-                            <th>Terlambat</th>
-                            <th colspan="2">Kehadiran / Tingkat</th>
+                            <th rowspan="2" style="width: 150px;">Nama Kelas</th>
+                            <th rowspan="2">Hadir</th>
+                            <th colspan="2">Sakit</th>
+                            <th colspan="2">Ijin</th>
+                            <th colspan="2">Alpa</th>
+                            <th rowspan="2">Terlambat</th>
+                            <th rowspan="2" colspan="2">Kehadiran / Tingkat</th>
+                        </tr>
+                        <tr>
+                            <th style="width: 65px;">%</th>
+                            <th style="width: 50px;">Jml</th>
+                            <th style="width: 65px;">%</th>
+                            <th style="width: 50px;">Jml</th>
+                            <th style="width: 65px;">%</th>
+                            <th style="width: 50px;">Jml</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -246,8 +274,11 @@
                                 <td class="col-kelas"><?= esc($rs['rombel_name']) ?></td>
                                 <td><?= number_format($rs['persen_h'], 2, ',', '.') ?>%</td>
                                 <td><?= number_format($rs['persen_s'], 2, ',', '.') ?>%</td>
+                                <td class="fw-bold"><?= $rs['jumlah_s'] ?? 0 ?></td>
                                 <td><?= number_format($rs['persen_i'], 2, ',', '.') ?>%</td>
+                                <td class="fw-bold"><?= $rs['jumlah_i'] ?? 0 ?></td>
                                 <td><?= number_format($rs['persen_a'], 2, ',', '.') ?>%</td>
+                                <td class="fw-bold"><?= $rs['jumlah_a'] ?? 0 ?></td>
                                 <td><?= number_format($rs['persen_t'], 2, ',', '.') ?>%</td>
                                 
                                 <?php if ($rs['tingkat'] !== $currentTingkat): ?>
@@ -269,23 +300,26 @@
                             endforeach; 
                             else: 
                         ?>
-                            <tr><td colspan="8" class="text-center py-4">Data absensi belum tersedia</td></tr>
+                            <tr><td colspan="11" class="text-center py-4">Data absensi belum tersedia</td></tr>
                         <?php endif; ?>
                         
                         <!-- Rata-rata Total Absensi -->
                         <?php if (!empty($rekapAbsensi)): ?>
                         <tr>
-                            <td class="col-kelas">Rata-rata Sekolah</td>
+                            <td class="col-rata py-2">Rata-rata / Total</td>
                             <td class="bg-tosca"><?= number_format($avg_h ?? 0, 2, ',', '.') ?>%</td>
                             <td class="bg-tosca"><?= number_format($avg_s ?? 0, 2, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= $totalSemuaS ?? 0 ?></td>
                             <td class="bg-tosca"><?= number_format($avg_i ?? 0, 2, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= $totalSemuaI ?? 0 ?></td>
                             <td class="bg-tosca"><?= number_format($avg_a ?? 0, 2, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= $totalSemuaA ?? 0 ?></td>
                             <td class="bg-tosca"><?= number_format($avg_t ?? 0, 2, ',', '.') ?>%</td>
                             <td colspan="2" class="bg-tosca"><?= number_format($avg_h ?? 0, 1, ',', '.') ?>%</td>
                         </tr>
                         <?php endif; ?>
                         <tr>
-                            <td colspan="8" class="bg-secondary text-white font-weight-bold py-2" style="text-align: center; letter-spacing: 1px;">
+                            <td colspan="11" class="bg-secondary text-white font-weight-bold py-2" style="text-align: center; letter-spacing: 1px;">
                                 <?php 
                                     if ($tipe_filter == 'semester') {
                                         echo "TOTAL HARI EFEKTIF SEMESTER " . strtoupper($semester) . ": " . $hariEfektif . " HARI";
@@ -869,29 +903,24 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function toggleFilter() {
-    var tipe = document.getElementById('tipe_filter').value;
-    if (tipe === 'semester') {
-        document.getElementById('box_bulan').style.display = 'none';
-        document.getElementById('box_semester').style.display = 'block';
-    } else {
-        document.getElementById('box_bulan').style.display = 'block';
-        document.getElementById('box_semester').style.display = 'none';
-    }
-}
+            var tipe = document.getElementById('tipe_filter').value;
+            if (tipe === 'semester') {
+                document.getElementById('box_bulan').style.display = 'none';
+                document.getElementById('box_semester').style.display = 'block';
+            } else {
+                document.getElementById('box_bulan').style.display = 'block';
+                document.getElementById('box_semester').style.display = 'none';
+            }
+        }
 
-function submitFilter() {
-    document.getElementById('form_filter_laporan').submit();
-}
+        function submitFilter() {
+            document.getElementById('form_filter_laporan').submit();
+        }
 
-function handleTipeChange() {
-    toggleFilter();
-    submitFilter();
-}
-
-document.addEventListener("DOMContentLoaded", function() {
-    toggleFilter();
-    updateHariInput();
-});
+        function handleTipeChange() {
+            toggleFilter();
+            submitFilter();
+        }
 
         async function updateHariInput() {
             const selectBulan = document.getElementById('input_bulan').value;
@@ -914,6 +943,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
 
         document.addEventListener("DOMContentLoaded", function() {
+            toggleFilter();
             updateHariInput();
         });
     </script>

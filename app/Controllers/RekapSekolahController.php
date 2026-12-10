@@ -110,13 +110,17 @@ class RekapSekolahController extends BaseController
 
             $totalSemuaH += $h; $totalSemuaS += $s; $totalSemuaI += $i; $totalSemuaA += $a; $totalSemuaT += $t;
 
+            // Di dalam foreach ($daftarRombel as $rombel) - Bagian 2:
             $rekapAbsensi[] = [
                 'rombel_name' => $rombel['rombel_name'],
                 'tingkat'     => $tingkat,
                 'persen_h'    => $targetKehadiran > 0 ? ($h / $targetKehadiran) * 100 : 0,
                 'persen_s'    => $targetKehadiran > 0 ? ($s / $targetKehadiran) * 100 : 0,
+                'jumlah_s'    => $s,
                 'persen_i'    => $targetKehadiran > 0 ? ($i / $targetKehadiran) * 100 : 0,
+                'jumlah_i'    => $i,
                 'persen_a'    => $targetKehadiran > 0 ? ($a / $targetKehadiran) * 100 : 0,
+                'jumlah_a'    => $a,
                 'persen_t'    => $targetKehadiran > 0 ? ($t / $targetKehadiran) * 100 : 0,
             ];
 
@@ -790,6 +794,9 @@ class RekapSekolahController extends BaseController
             'avg_i'           => $totalTargetSekolah > 0 ? ($totalSemuaI / $totalTargetSekolah) * 100 : 0,
             'avg_a'           => $totalTargetSekolah > 0 ? ($totalSemuaA / $totalTargetSekolah) * 100 : 0,
             'avg_t'           => $totalTargetSekolah > 0 ? ($totalSemuaT / $totalTargetSekolah) * 100 : 0,
+            'totalSemuaS'     => $totalSemuaS,
+            'totalSemuaI'     => $totalSemuaI,
+            'totalSemuaA'     => $totalSemuaA,
 
             // Variabel Kepatuhan
             'rekapKepatuhan'        => $rekapKepatuhan,
