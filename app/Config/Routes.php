@@ -295,6 +295,8 @@ $routes->group('guru/quran', static function($routes) {
     $routes->get('jurnal/(:num)', 'PenilaianQuranController::jurnal/$1');
     $routes->post('jurnal/save', 'PenilaianQuranController::saveJurnal');
     $routes->get('jurnal/delete/(:num)', 'PenilaianQuranController::deleteJurnal/$1');
+    $routes->get('rekap-kelas', 'PenilaianQuranController::rekapKelas');
+    $routes->get('rekap-kelas/(:num)', 'PenilaianQuranController::rekapKelas/$1');
 });
 
 $routes->group('admin/spiritual', static function($routes) {

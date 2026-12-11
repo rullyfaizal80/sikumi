@@ -567,4 +567,177 @@ class PenilaianQuranController extends BaseController
                          ->with('success', "Jurnal tanggal {$tanggal} berhasil dihapus.");
     }
 
+    // =======================================================
+    // HALAMAN REKAP PER KELAS (SEMESTERAN + RANKING - NILAI SAJA)
+    // =======================================================
+    public function rekapKelas($rombel_id = null)
+    {
+        if (!auth()->loggedIn()) return redirect()->to('login');
+
+        $db = \Config\Database::connect();
+
+        // Default semester menyesuaikan bulan berjalan
+        $defaultSemester = in_array(date('m'), ['07', '08', '09', '10', '11', '12']) ? 'ganjil' : 'genap';
+        $semester        = $this->request->getGet('semester') ?? $defaultSemester;
+        $tahun           = (int)($this->request->getGet('tahun') ?? date('Y'));
+
+        if ($semester === 'ganjil') {
+            $bulan_array    = ['07', '08', '09', '10', '11', '12'];
+            $semesterDb     = 'Ganjil';
+            $tahunAjaranStr = $tahun . '/' . ($tahun + 1);
+        } else {
+            $bulan_array    = ['01', '02', '03', '04', '05', '06'];
+            $semesterDb     = 'Genap';
+            $tahunAjaranStr = ($tahun - 1) . '/' . $tahun;
+        }
+
+        // Cari Tahun Ajaran yang sesuai periode (fallback ke tahun ajaran aktif)
+        $ta = $db->table('academic_years')
+                 ->where('academic_year', $tahunAjaranStr)
+                 ->where('semester', $semesterDb)
+                 ->get()->getRowArray();
+
+        if (!$ta) {
+            $ta = $db->table('academic_years')->where('is_active', 1)->get()->getRowArray();
+        }
+
+        // Ambil daftar seluruh kelas (rombel)
+        $rombelQuery = $db->table('class_rombel')->orderBy('rombel_name', 'ASC');
+        if ($ta) {
+            $rombelQuery->where('academic_year_id', $ta['id']);
+        }
+        $daftarRombel = $rombelQuery->get()->getResultArray();
+
+        // Tentukan rombel aktif
+        $selectedRombelId = $rombel_id ?? $this->request->getGet('rombel_id');
+        if (!$selectedRombelId && !empty($daftarRombel)) {
+            $selectedRombelId = $daftarRombel[0]['id'];
+        }
+
+        $rombelAktif = null;
+        foreach ($daftarRombel as $r) {
+            if ((int)$r['id'] === (int)$selectedRombelId) {
+                $rombelAktif = $r;
+                break;
+            }
+        }
+        if (!$rombelAktif && !empty($daftarRombel)) {
+            $rombelAktif      = $daftarRombel[0];
+            $selectedRombelId = $rombelAktif['id'];
+        }
+
+        // Ambil daftar siswa berdasarkan KELAS (rombel) + nama kelompok Qur'an-nya
+        $daftarSiswa = [];
+        if ($selectedRombelId) {
+            $daftarSiswa = $db->table('class_rombel_students crs')
+                              ->select('u.id as student_id, u.username, GROUP_CONCAT(DISTINCT qg.nama_kelompok SEPARATOR ", ") as nama_kelompok')
+                              ->join('users u', 'u.id = crs.student_id')
+                              ->join('quran_group_students qgs', 'qgs.student_id = u.id', 'left')
+                              ->join('quran_groups qg', 'qg.id = qgs.group_id', 'left')
+                              ->where('crs.rombel_id', $selectedRombelId)
+                              ->groupBy('u.id, u.username')
+                              ->orderBy('u.username', 'ASC')
+                              ->get()->getResultArray();
+        }
+
+        $studentIds = array_column($daftarSiswa, 'student_id');
+        $records    = [];
+
+        // Tarik hanya kolom nilai Qur'an siswa di kelas ini
+        if (!empty($studentIds)) {
+            $records = $db->table('quran_penilaian')
+                          ->select('student_id, tahsin_nilai, tahfidz_nilai, kitabah_nilai')
+                          ->whereIn('student_id', $studentIds)
+                          ->whereIn('bulan', $bulan_array)
+                          ->where('tahun', $tahun)
+                          ->get()->getResultArray();
+        }
+
+        $rawData = [];
+        foreach ($studentIds as $sId) {
+            $rawData[$sId] = [
+                't_nilai' => [],
+                'h_nilai' => [],
+                'k_nilai' => [],
+            ];
+        }
+
+        foreach ($records as $row) {
+            $sId = $row['student_id'];
+            if (!isset($rawData[$sId])) continue;
+
+            if (!empty(trim((string)$row['tahsin_nilai']))) {
+                $rawData[$sId]['t_nilai'][] = (float)str_replace(',', '.', $row['tahsin_nilai']);
+            }
+            if (!empty(trim((string)$row['tahfidz_nilai']))) {
+                $rawData[$sId]['h_nilai'][] = (float)str_replace(',', '.', $row['tahfidz_nilai']);
+            }
+            if (!empty(trim((string)$row['kitabah_nilai']))) {
+                $rawData[$sId]['k_nilai'][] = (float)str_replace(',', '.', $row['kitabah_nilai']);
+            }
+        }
+
+        $rekapFinal    = [];
+        $skorValidList = [];
+
+        foreach ($daftarSiswa as $siswa) {
+            $sId = $siswa['student_id'];
+            $d   = $rawData[$sId];
+
+            $avgNum = function ($arr) {
+                return count($arr) > 0 ? (array_sum($arr) / count($arr)) : null;
+            };
+
+            $numTahsin  = $avgNum($d['t_nilai']);
+            $numTahfidz = $avgNum($d['h_nilai']);
+            $numKitabah = $avgNum($d['k_nilai']);
+
+            $komponenNilai   = array_filter([$numTahsin, $numTahfidz, $numKitabah], fn($v) => $v !== null);
+            $rataKeseluruhan = count($komponenNilai) > 0 ? (array_sum($komponenNilai) / count($komponenNilai)) : null;
+
+            if ($rataKeseluruhan !== null) {
+                $skorValidList[] = round($rataKeseluruhan, 2);
+            }
+
+            $rekapFinal[$sId] = [
+                'tahsin_nilai'  => $numTahsin !== null ? number_format($numTahsin, 1, ',', '') : '-',
+                'tahsin_num'    => $numTahsin,
+                'tahfidz_nilai' => $numTahfidz !== null ? number_format($numTahfidz, 1, ',', '') : '-',
+                'tahfidz_num'   => $numTahfidz,
+                'kitabah_nilai' => $numKitabah !== null ? number_format($numKitabah, 1, ',', '') : '-',
+                'kitabah_num'   => $numKitabah,
+                'rata_rata'     => $rataKeseluruhan !== null ? number_format($rataKeseluruhan, 1, ',', '') : '-',
+                'rata_num'      => $rataKeseluruhan,
+                'ranking'       => '-',
+            ];
+        }
+
+        // Hitung Ranking Per Kelas
+        if (!empty($skorValidList)) {
+            rsort($skorValidList);
+            foreach ($rekapFinal as $sId => &$item) {
+                if ($item['rata_num'] !== null) {
+                    $posisi          = array_search(round($item['rata_num'], 2), $skorValidList);
+                    $item['ranking'] = ($posisi !== false) ? ($posisi + 1) : '-';
+                }
+            }
+            unset($item);
+        }
+
+        $namaKelas = $rombelAktif ? $rombelAktif['rombel_name'] : '-';
+
+        $data = [
+            'title'            => 'Rekap Semesteran Al-Qur\'an - Kelas ' . $namaKelas,
+            'daftarRombel'     => $daftarRombel,
+            'selectedRombelId' => $selectedRombelId,
+            'rombelAktif'      => $rombelAktif,
+            'semester'         => $semester,
+            'tahun'            => $tahun,
+            'daftarSiswa'      => $daftarSiswa,
+            'rekapFinal'       => $rekapFinal
+        ];
+
+        return view('guru/quran/rekap_kelas', $data);
+    }
+
 }

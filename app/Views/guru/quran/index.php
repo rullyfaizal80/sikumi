@@ -19,6 +19,9 @@
                 <a href="<?= base_url('/') ?>" class="btn btn-outline-secondary btn-sm font-weight-bold">
                     <i class="fas fa-home mr-1"></i> Dashboard
                 </a>
+                <a href="<?= base_url('guru/quran/rekap-kelas') ?>" class="btn btn-success btn-sm font-weight-bold shadow-sm">
+    <i class="fas fa-trophy mr-1"></i> Rekap & Ranking Per Kelas
+</a>
             </div>
         </div>
 
