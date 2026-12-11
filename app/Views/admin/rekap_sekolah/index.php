@@ -521,7 +521,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 4: REKAPITULASI SOSIAL -->
             <!-- ============================================== -->
-            <div class="section-title">4. Laporan Aspek Sosial (Akumulasi Insiden Peningkatan)</div>
+            <div class="section-title">4. Laporan Aspek Sosial</div>
             
             <div class="legenda-box">
                 <strong class="d-block mb-2">Keterangan Indikator Kolom:</strong>
@@ -603,7 +603,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 5: REKAPITULASI YAUMIYAH -->
             <!-- ============================================== -->
-            <div class="section-title">5. Laporan Jurnal Yaumiyah (Persentase Capaian Kelas)</div>
+            <div class="section-title">5. Laporan Jurnal Yaumiyah</div>
             
             <?php if ($hariEfektif == 0): ?>
                 <div class="alert alert-warning text-center p-3 small">
@@ -670,7 +670,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 6: REKAPITULASI AL-QUR'AN -->
             <!-- ============================================== -->
-            <div class="section-title">6. Laporan Perkembangan Al-Qur'an (Rata-rata Nilai)</div>
+            <div class="section-title">6. Laporan Perkembangan Al-Qur'an</div>
             
             <table class="data-table">
                 <thead>
@@ -713,7 +713,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 7: REKAPITULASI PEMINATAN & PRAMUKA -->
             <!-- ============================================== -->
-            <div class="section-title">7. Laporan Peminatan & Pramuka (Rata-rata Predikat)</div>
+            <div class="section-title">7. Laporan Peminatan & Pramuka</div>
             <?php
                 $bulatkanTeksNilai = function($val) {
                     if (empty($val) || $val === '-') return '-';
@@ -752,7 +752,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 8: REKAPITULASI EKSTRAKURIKULER -->
             <!-- ============================================== -->
-            <div class="section-title">8. Laporan Ekstrakurikuler (Rata-rata Predikat per Kelompok)</div>
+            <div class="section-title">8. Laporan Ekstrakurikuler</div>
             <table class="data-table">
                 <thead>
                     <tr>
@@ -781,7 +781,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 9A: REKAPITULASI NILAI SUMATIF          -->
             <!-- ============================================== -->
-            <div class="section-title">9A. Laporan Capaian Nilai Sumatif (KKM 70)</div>
+            <div class="section-title">9. Laporan Capaian Nilai Sumatif (KKM 70)</div>
             
             <?php if ($tipe_filter == 'bulan' && in_array($bulan, ['06', '12'])): ?>
                 <div class="alert alert-info text-center p-3 small">
@@ -1030,7 +1030,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 10: REKAPITULASI ANEKDOT -->
             <!-- ============================================== -->
-            <div class="section-title">10. Laporan Catatan Khusus Anekdot (Akumulasi Insiden)</div>
+            <div class="section-title">10. Laporan Catatan Khusus Anekdot</div>
             <table class="data-table">
                 <thead>
                     <tr>
@@ -1079,7 +1079,7 @@ table.table-sumatif th {
             <!-- ============================================== -->
             <!-- BAGIAN 11: REKAPITULASI PRESTASI -->
             <!-- ============================================== -->
-            <div class="section-title">11. Laporan Prestasi Siswa (Akumulasi Capaian)</div>
+            <div class="section-title">11. Laporan Prestasi Siswa</div>
             <table class="data-table">
                 <thead>
                     <tr>
