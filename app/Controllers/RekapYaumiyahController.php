@@ -38,29 +38,51 @@ class RekapYaumiyahController extends BaseController
         $rombel = $db->table('class_rombel')->where('id', $rombel_id)->get()->getRowArray();
         if (!$rombel) return redirect()->to('guru/yaumiyah')->with('error', 'Rombel tidak ditemukan.');
 
-        $bulan = $this->request->getGet('bulan') ?? date('m');
-        $tahun = $this->request->getGet('tahun') ?? date('Y');
+        // Ambil filter dari URL (GET)
+        $tipe_filter = $this->request->getGet('tipe_filter') ?? 'bulan';
+        $bulan       = sprintf('%02d', $this->request->getGet('bulan') ?? date('m'));
+        $semester    = $this->request->getGet('semester') ?? 'ganjil';
+        $tahun       = $this->request->getGet('tahun') ?? date('Y');
 
-        // 1. Ambil Hari Efektif dari database
-        $cekHari = $db->table('hari_efektif')
-                      ->where('bulan', sprintf('%02d', $bulan))
-                      ->where('tahun', $tahun)
-                      ->get()->getRowArray();
-        
-        // Jika belum disetting di database, beri default 20 hari
-        $hariEfektif = $cekHari ? $cekHari['jumlah_hari'] : 20;
+        if ($tipe_filter === 'semester') {
+            $bulan_array = ($semester === 'ganjil')
+                ? ['07', '08', '09', '10', '11', '12']
+                : ['01', '02', '03', '04', '05', '06'];
+
+            $cekHari = $db->table('hari_efektif')
+                          ->whereIn('bulan', $bulan_array)
+                          ->where('tahun', $tahun)
+                          ->selectSum('jumlah_hari')
+                          ->get()->getRowArray();
+
+            // Jika belum disetting di database, default 20 hari x 6 bulan = 120 hari
+            $hariEfektif = ($cekHari && (int)$cekHari['jumlah_hari'] > 0)
+                ? (int)$cekHari['jumlah_hari']
+                : 120;
+        } else {
+            $bulan_array = [$bulan];
+
+            $cekHari = $db->table('hari_efektif')
+                          ->where('bulan', $bulan)
+                          ->where('tahun', $tahun)
+                          ->get()->getRowArray();
+
+            // Jika belum disetting di database, default 20 hari
+            $hariEfektif = ($cekHari && (int)$cekHari['jumlah_hari'] > 0)
+                ? (int)$cekHari['jumlah_hari']
+                : 20;
+        }
 
         // 2. Tentukan Target Dinamis
-        $targetHarian = $hariEfektif;
+        $targetHarian   = $hariEfektif;
         $targetMingguan = ceil($hariEfektif / 5); // 1x per 5 hari
-        
-        // --- LOGIKA BARU TARGET SHAUM ---
-        if ($hariEfektif <= 15) {
-            $targetShaum = 1; // Jika hari efektif 0 - 15 hari, target 1x
-        } else {
-            $targetShaum = 2; // Jika hari efektif 16 hari ke atas, target 2x
+
+        // Target Shaum dinamis (menyesuaikan bulanan atau semesteran)
+        $jumlahBulanAktif = count($bulan_array);
+        $targetShaum      = $jumlahBulanAktif * 2;
+        if ($jumlahBulanAktif == 1 && $hariEfektif <= 15) {
+            $targetShaum = 1;
         }
-        // --------------------------------
 
         $daftarSiswa = $db->table('class_rombel_students crs')
                           ->select('u.id as student_id, u.username')
@@ -71,10 +93,17 @@ class RekapYaumiyahController extends BaseController
 
         $rekapData = [];
 
+        // Fungsi helper untuk menghitung persentase maksimal 100%
+        $calcPercent = function ($total, $target) {
+            if ($target == 0) return 0;
+            $percent = ($total / $target) * 100;
+            return $percent > 100 ? 100 : $percent;
+        };
+
         foreach ($daftarSiswa as $siswa) {
             $sId = $siswa['student_id'];
-            
-            // Note: Sabtu dan Minggu tidak dihitung karena WHERE DAYOFWEEK != 1 (Minggu) dan != 7 (Sabtu)
+
+            // Sabtu dan Minggu tidak dihitung (DAYOFWEEK != 1 Minggu dan != 7 Sabtu)
             $hitung = $db->table('yaumiyah')
                          ->select('
                             SUM(dzuhur) as total_dzuhur, SUM(ashar) as total_ashar,
@@ -84,37 +113,60 @@ class RekapYaumiyahController extends BaseController
                             SUM(literasi) as total_literasi
                          ')
                          ->where('student_id', $sId)
-                         ->where('MONTH(tanggal)', $bulan)
+                         ->whereIn('MONTH(tanggal)', $bulan_array)
                          ->where('YEAR(tanggal)', $tahun)
-                         ->where('DAYOFWEEK(tanggal) !=', 1) // Kecualikan Minggu
-                         ->where('DAYOFWEEK(tanggal) !=', 7) // Kecualikan Sabtu
+                         ->where('DAYOFWEEK(tanggal) !=', 1)
+                         ->where('DAYOFWEEK(tanggal) !=', 7)
                          ->get()->getRowArray();
 
-            // Fungsi helper untuk menghitung persentase maksimal 100%
-            $calcPercent = function($total, $target) {
-                if ($target == 0) return 0;
-                $percent = ($total / $target) * 100;
-                return $percent > 100 ? 100 : $percent; // Mentok di 100%
-            };
+            $pDzuhur   = $calcPercent($hitung['total_dzuhur'] ?? 0, $targetHarian);
+            $pAshar    = $calcPercent($hitung['total_ashar'] ?? 0, $targetHarian);
+            $pBakdiah  = $calcPercent($hitung['total_bakdiah'] ?? 0, $targetHarian);
+            $pDuha     = $calcPercent($hitung['total_duha'] ?? 0, $targetHarian);
+            $pTahajud  = $calcPercent($hitung['total_tahajud'] ?? 0, $targetMingguan);
+            $pTilawah  = $calcPercent($hitung['total_tilawah'] ?? 0, $targetHarian);
+            $pInfaq    = $calcPercent($hitung['total_infaq'] ?? 0, $targetMingguan);
+            $pShaum    = $calcPercent($hitung['total_shaum'] ?? 0, $targetShaum);
+            $pLiterasi = $calcPercent($hitung['total_literasi'] ?? 0, $targetHarian);
+
+            // Hitung rata-rata dari 9 aspek
+            $rataRata = ($pDzuhur + $pAshar + $pBakdiah + $pDuha + $pTahajud + $pTilawah + $pInfaq + $pShaum + $pLiterasi) / 9;
 
             $rekapData[] = [
-                'username'       => $siswa['username'],
-                'p_dzuhur'       => $calcPercent($hitung['total_dzuhur'] ?? 0, $targetHarian),
-                'p_ashar'        => $calcPercent($hitung['total_ashar'] ?? 0, $targetHarian),
-                'p_bakdiah'      => $calcPercent($hitung['total_bakdiah'] ?? 0, $targetHarian),
-                'p_duha'         => $calcPercent($hitung['total_duha'] ?? 0, $targetHarian),
-                'p_tilawah'      => $calcPercent($hitung['total_tilawah'] ?? 0, $targetHarian),
-                'p_literasi'     => $calcPercent($hitung['total_literasi'] ?? 0, $targetHarian),
-                'p_tahajud'      => $calcPercent($hitung['total_tahajud'] ?? 0, $targetMingguan),
-                'p_infaq'        => $calcPercent($hitung['total_infaq'] ?? 0, $targetMingguan),
-                'p_shaum'        => $calcPercent($hitung['total_shaum'] ?? 0, $targetShaum),
+                'username'   => $siswa['username'],
+                'p_dzuhur'   => $pDzuhur,
+                'p_ashar'    => $pAshar,
+                'p_bakdiah'  => $pBakdiah,
+                'p_duha'     => $pDuha,
+                'p_tahajud'  => $pTahajud,
+                'p_tilawah'  => $pTilawah,
+                'p_infaq'    => $pInfaq,
+                'p_shaum'    => $pShaum,
+                'p_literasi' => $pLiterasi,
+                'rata_rata'  => $rataRata,
+                'ranking'    => 0,
             ];
+        }
+
+        // Hitung Ranking berdasarkan nilai rata-rata tertinggi (mendukung nilai kembar)
+        if (!empty($rekapData)) {
+            $skorList = array_map(fn($r) => round($r['rata_rata'], 2), $rekapData);
+            rsort($skorList);
+
+            foreach ($rekapData as &$row) {
+                $skorSiswa      = round($row['rata_rata'], 2);
+                $posisi         = array_search($skorSiswa, $skorList);
+                $row['ranking'] = ($posisi !== false) ? ($posisi + 1) : '-';
+            }
+            unset($row);
         }
 
         $data = [
             'title'       => 'Rekap Jurnal Yaumiyah - Kelas ' . $rombel['rombel_name'],
             'rombel'      => $rombel,
+            'tipe_filter' => $tipe_filter,
             'bulan'       => $bulan,
+            'semester'    => $semester,
             'tahun'       => $tahun,
             'hariEfektif' => $hariEfektif,
             'rekapData'   => $rekapData
@@ -123,7 +175,7 @@ class RekapYaumiyahController extends BaseController
         return view('guru/yaumiyah/rekap_kelas', $data);
     }
 
-    // Fungsi Baru: Monitoring Bulanan (Senin - Jumat)
+    // Fungsi Monitoring Bulanan (Senin - Jumat)
     public function monitoringBulanan($rombel_id)
     {
         if (!auth()->loggedIn()) return redirect()->to('login');
@@ -132,22 +184,19 @@ class RekapYaumiyahController extends BaseController
         $rombel = $db->table('class_rombel')->where('id', $rombel_id)->get()->getRowArray();
         if (!$rombel) return redirect()->to('guru/yaumiyah')->with('error', 'Rombel tidak ditemukan.');
 
-        // Filter Bulan & Tahun (Default bulan ini)
         $bulan = $this->request->getGet('bulan') ?? date('m');
         $tahun = $this->request->getGet('tahun') ?? date('Y');
         $jumlahHari = date('t', strtotime("$tahun-$bulan-01"));
 
-        // 1. Dapatkan semua Hari Efektif (Senin - Jumat) di bulan tersebut
         $hariAktif = [];
         for ($i = 1; $i <= $jumlahHari; $i++) {
             $tglFull = sprintf('%04d-%02d-%02d', $tahun, $bulan, $i);
-            $dayOfWeek = date('N', strtotime($tglFull)); // 1=Senin, 7=Minggu
+            $dayOfWeek = date('N', strtotime($tglFull));
             if ($dayOfWeek <= 5) {
                 $hariAktif[] = $i;
             }
         }
 
-        // 2. Tarik Daftar Siswa
         $daftarSiswa = $db->table('class_rombel_students crs')
                           ->select('u.id as student_id, u.username')
                           ->join('users u', 'u.id = crs.student_id')
@@ -155,7 +204,6 @@ class RekapYaumiyahController extends BaseController
                           ->orderBy('u.username', 'ASC')
                           ->get()->getResultArray();
 
-        // 3. Tarik Data Yaumiyah 1 Bulan Penuh Khusus Rombel Ini
         $siswaIds = array_column($daftarSiswa, 'student_id');
         $yaumiyahBulanIni = [];
         
@@ -167,11 +215,9 @@ class RekapYaumiyahController extends BaseController
                                    ->get()->getResultArray();
         }
 
-        // 4. Mapping Data Yaumiyah & Hitung Total per Siswa
         $yaumiyahData = [];
         $totalPerSiswa = [];
         
-        // Inisialisasi nilai total 0 untuk semua siswa
         foreach ($daftarSiswa as $siswa) {
             $totalPerSiswa[$siswa['student_id']] = array_fill(1, 9, 0);
         }
@@ -192,7 +238,6 @@ class RekapYaumiyahController extends BaseController
                 9 => $row['literasi']
             ];
 
-            // Akumulasi total tiap aspek HANYA jika masuk dalam hari aktif
             if (in_array($tgl, $hariAktif) && isset($totalPerSiswa[$sId])) {
                 $totalPerSiswa[$sId][1] += $row['dzuhur'] == 1 ? 1 : 0;
                 $totalPerSiswa[$sId][2] += $row['ashar'] == 1 ? 1 : 0;
@@ -214,7 +259,7 @@ class RekapYaumiyahController extends BaseController
             'hariAktif'     => $hariAktif,
             'daftarSiswa'   => $daftarSiswa,
             'yaumiyahData'  => $yaumiyahData,
-            'totalPerSiswa' => $totalPerSiswa // Variabel baru yang dilempar ke View
+            'totalPerSiswa' => $totalPerSiswa
         ];
 
         return view('guru/yaumiyah/monitoring', $data);
