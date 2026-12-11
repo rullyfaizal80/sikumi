@@ -9,10 +9,22 @@ class RekapSekolahController extends BaseController
 {
     public function index()
     {
+        $data = $this->getRekapData();
+        return view('admin/rekap_sekolah/index', $data);
+    }
+
+    public function presentasi()
+    {
+        $data = $this->getRekapData();
+        return view('admin/rekap_sekolah/presentasi', $data);
+    }
+
+    private function getRekapData()
+    {
         $db      = Database::connect();
         $request = \Config\Services::request();
 
-       // =========================================================
+        // =========================================================
         // 1. AMBIL FILTER DARI URL (GET) & TENTUKAN TAHUN AJARAN
         // =========================================================
         $tipe_filter = $request->getGet('tipe_filter') ?? 'bulan';
@@ -20,7 +32,12 @@ class RekapSekolahController extends BaseController
         $semester    = $request->getGet('semester') ?? 'ganjil';
         $tahun       = (int)($request->getGet('tahun') ?? date('Y'));
 
-        // Tentukan Array Bulan, Semester DB, dan Format Tahun Ajaran (misal: 2026/2027)
+        $namaBulan = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+            '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+            '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+        ];
+
         if ($tipe_filter === 'semester') {
             if ($semester === 'ganjil') {
                 $bulan_array    = ['07', '08', '09', '10', '11', '12'];
@@ -31,13 +48,13 @@ class RekapSekolahController extends BaseController
                 $semesterDb     = 'Genap';
                 $tahunAjaranStr = ($tahun - 1) . '/' . $tahun;
             }
-            // Jumlahkan total hari efektif di semester tersebut
             $cekHari = $db->table('hari_efektif')
                           ->whereIn('bulan', $bulan_array)
                           ->where('tahun', $tahun)
                           ->selectSum('jumlah_hari')
                           ->get()->getRowArray();
             $hariEfektif = $cekHari['jumlah_hari'] ? (int) $cekHari['jumlah_hari'] : 0;
+            $periodeTeks = 'Semester ' . ucfirst($semester) . ' Tahun ' . $tahun;
         } else {
             $bulan_array    = [$bulan];
             $isGanjil       = in_array($bulan, ['07', '08', '09', '10', '11', '12']);
@@ -49,6 +66,7 @@ class RekapSekolahController extends BaseController
                           ->where('tahun', $tahun)
                           ->get()->getRowArray();
             $hariEfektif = $cekHari ? (int) $cekHari['jumlah_hari'] : 0;
+            $periodeTeks = 'Bulan ' . ($namaBulan[$bulan] ?? '') . ' ' . $tahun;
         }
 
         // Cari ID Tahun Ajaran yang cocok dengan periode filter
@@ -63,31 +81,30 @@ class RekapSekolahController extends BaseController
         $idTahunAjaran = $cekTahunAjaran ? (int)$cekTahunAjaran['id'] : 0;
 
         // =========================================================
-        // 2. LOGIKA REKAP ABSENSI (Dari AbsensiController Lama)
+        // 2. LOGIKA REKAP ABSENSI
         // =========================================================
         $daftarRombel = $db->table('class_rombel')
                            ->where('academic_year_id', $idTahunAjaran)
                            ->orderBy('rombel_name', 'ASC')
                            ->get()->getResultArray();
 
-        $rekapAbsensi = []; 
+        $rekapAbsensi  = [];
         $tingkatCounts = [];
         $rekapTingkat  = [];
-        
+
         $totalTargetSekolah = 0;
         $totalSemuaH = 0; $totalSemuaS = 0; $totalSemuaI = 0; $totalSemuaA = 0; $totalSemuaT = 0;
 
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
-            
+
             preg_match('/\d+/', $rombel['rombel_name'], $matches);
             $tingkat = $matches[0] ?? 'Lainnya';
-            
+
             $jumlahSiswa = $db->table('class_rombel_students')->where('rombel_id', $rombel_id)->countAllResults();
             $targetKehadiran = $jumlahSiswa * $hariEfektif;
             $totalTargetSekolah += $targetKehadiran;
 
-            // Hitung Absen berdasarkan Array Bulan
             $absen = $db->table('absensi a')
                         ->join('absensi_details ad', 'a.id = ad.absensi_id')
                         ->select('
@@ -110,7 +127,6 @@ class RekapSekolahController extends BaseController
 
             $totalSemuaH += $h; $totalSemuaS += $s; $totalSemuaI += $i; $totalSemuaA += $a; $totalSemuaT += $t;
 
-            // Di dalam foreach ($daftarRombel as $rombel) - Bagian 2:
             $rekapAbsensi[] = [
                 'rombel_name' => $rombel['rombel_name'],
                 'tingkat'     => $tingkat,
@@ -133,7 +149,6 @@ class RekapSekolahController extends BaseController
             $rekapTingkat[$tingkat]['target'] += $targetKehadiran;
         }
 
-        // Ambil SEMUA data hari efektif di tahun tersebut untuk JavaScript AJAX Form
         $allHariEfektif = $db->table('hari_efektif')->where('tahun', $tahun)->get()->getResultArray();
         $hariEfektifList = [];
         foreach ($allHariEfektif as $h) {
@@ -141,19 +156,16 @@ class RekapSekolahController extends BaseController
         }
 
         // =========================================================
-        // 3. LOGIKA REKAP KEPATUHAN (Akumulasi per Kelas)
+        // 3. LOGIKA REKAP KEPATUHAN
         // =========================================================
         $total_sekolah_seragam = 0; $total_sekolah_atribut = 0;
         $total_sekolah_bersih  = 0; $total_sekolah_lambat  = 0;
         $total_sekolah_aturan  = 0; $total_sekolah_masjid  = 0;
-
         $rekapKepatuhan = [];
 
-        // Kita gunakan looping daftar kelas yang sama dengan absensi
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
 
-            // Ambil total pelanggaran khusus untuk kelas ini pada bulan/semester terpilih
             $kepatuhan = $db->table('kepatuhan')
                             ->select('
                                 SUM(seragam) as seragam,
@@ -169,7 +181,6 @@ class RekapSekolahController extends BaseController
                             ->where('YEAR(tanggal)', $tahun)
                             ->get()->getRowArray();
 
-            // Pastikan jika null/kosong, diubah menjadi angka 0
             $s  = (int)($kepatuhan['seragam'] ?? 0);
             $a  = (int)($kepatuhan['atribut'] ?? 0);
             $b  = (int)($kepatuhan['bersih_diri'] ?? 0);
@@ -178,7 +189,6 @@ class RekapSekolahController extends BaseController
             $m  = (int)($kepatuhan['masjid'] ?? 0);
             $ket = $kepatuhan['keterangan'] ?? '';
 
-            // Hitung akumulasi untuk total bawah tabel
             $total_sekolah_seragam += $s;
             $total_sekolah_atribut += $a;
             $total_sekolah_bersih  += $b;
@@ -186,7 +196,6 @@ class RekapSekolahController extends BaseController
             $total_sekolah_aturan  += $ak;
             $total_sekolah_masjid  += $m;
 
-            // Masukkan ke dalam array View
             $rekapKepatuhan[] = [
                 'rombel_name'  => $rombel['rombel_name'],
                 'seragam'      => $s,
@@ -198,53 +207,44 @@ class RekapSekolahController extends BaseController
                 'keterangan'   => $ket
             ];
         }
-        
+
         $grand_total_kasus = $total_sekolah_seragam + $total_sekolah_atribut + $total_sekolah_bersih + $total_sekolah_lambat + $total_sekolah_aturan + $total_sekolah_masjid;
 
         // =========================================================
-        // 3B. LOGIKA REKAP YAUMIYAH (Siswa -> % -> Rata Kelas -> Rata Sekolah)
+        // 3B. LOGIKA REKAP YAUMIYAH
         // =========================================================
         $rekapYaumiyah = [];
-
-        // Penyesuaian target berdasarkan filter (Bulan vs Semester)
-        $targetHarian = $hariEfektif;
+        $targetHarian   = $hariEfektif;
         $targetMingguan = ceil($hariEfektif / 5);
-        
-        // Target Shaum: 2x per bulan, tapi jika hanya 1 bulan dan hari efektif <= 15, maka 1x
+
         $jumlahBulanAktif = count($bulan_array);
-        $targetShaum = $jumlahBulanAktif * 2; 
+        $targetShaum = $jumlahBulanAktif * 2;
         if ($jumlahBulanAktif == 1 && $hariEfektif <= 15) {
             $targetShaum = 1;
         }
 
-        // Variabel penampung untuk menghitung rata-rata sekolah dari rata-rata kelas
         $sum_kelas_p = [
-            'dzuhur' => 0, 'ashar' => 0, 'bakdiah' => 0, 'duha' => 0, 
+            'dzuhur' => 0, 'ashar' => 0, 'bakdiah' => 0, 'duha' => 0,
             'tahajud' => 0, 'tilawah' => 0, 'infaq' => 0, 'shaum' => 0, 'literasi' => 0
         ];
         $jumlahKelasAktif = 0;
 
-        // Helper fungsi konversi nilai ke persentase (Maksimal 100%)
-        $calcP = function($total, $target) {
+        $calcP = function ($total, $target) {
             if ($target == 0) return 0;
             $p = ($total / $target) * 100;
             return $p > 100 ? 100 : $p;
         };
 
         foreach ($daftarRombel as $rombel) {
-            $rombel_id = $rombel['id'];
-            
-            // Ambil jumlah seluruh siswa yang terdaftar di kelas ini
+            $rombel_id   = $rombel['id'];
             $jumlahSiswa = $db->table('class_rombel_students')->where('rombel_id', $rombel_id)->countAllResults();
-            
-            // Inisialisasi total akumulasi persentase siswa dalam 1 kelas
+
             $sum_siswa_p = [
-                'dz' => 0, 'as' => 0, 'bd' => 0, 'dh' => 0, 
+                'dz' => 0, 'as' => 0, 'bd' => 0, 'dh' => 0,
                 'th' => 0, 'tl' => 0, 'if' => 0, 'sh' => 0, 'lt' => 0
             ];
 
             if ($jumlahSiswa > 0) {
-                // TAHAP 1: Ambil data yaumiyah dan kelompokkan (GROUP BY) PER SISWA
                 $yDataSiswa = $db->table('yaumiyah y')
                             ->join('class_rombel_students crs', 'crs.student_id = y.student_id')
                             ->select('
@@ -256,12 +256,11 @@ class RekapSekolahController extends BaseController
                             ->where('crs.rombel_id', $rombel_id)
                             ->whereIn('MONTH(y.tanggal)', $bulan_array)
                             ->where('YEAR(y.tanggal)', $tahun)
-                            ->where('DAYOFWEEK(y.tanggal) !=', 1) // Abaikan Minggu
-                            ->where('DAYOFWEEK(y.tanggal) !=', 7) // Abaikan Sabtu
+                            ->where('DAYOFWEEK(y.tanggal) !=', 1)
+                            ->where('DAYOFWEEK(y.tanggal) !=', 7)
                             ->groupBy('y.student_id')
                             ->get()->getResultArray();
 
-                // TAHAP 2: Ubah ke persentase (dilimit 100) masing-masing siswa, lalu jumlahkan ke variabel kelas
                 foreach ($yDataSiswa as $siswa) {
                     $sum_siswa_p['dz'] += $calcP((int)($siswa['t_dz'] ?? 0), $targetHarian);
                     $sum_siswa_p['as'] += $calcP((int)($siswa['t_as'] ?? 0), $targetHarian);
@@ -277,8 +276,6 @@ class RekapSekolahController extends BaseController
                 $jumlahKelasAktif++;
             }
 
-            // TAHAP 3: Hitung Rata-rata Kelas (Total Persentase Siswa dibagi Jumlah Total Siswa di kelas)
-            // Siswa yang tidak mengisi sama sekali otomatis nilainya 0 dan akan menurunkan rata-rata.
             $rata_kls_dz = $jumlahSiswa > 0 ? ($sum_siswa_p['dz'] / $jumlahSiswa) : 0;
             $rata_kls_as = $jumlahSiswa > 0 ? ($sum_siswa_p['as'] / $jumlahSiswa) : 0;
             $rata_kls_bd = $jumlahSiswa > 0 ? ($sum_siswa_p['bd'] / $jumlahSiswa) : 0;
@@ -289,7 +286,6 @@ class RekapSekolahController extends BaseController
             $rata_kls_sh = $jumlahSiswa > 0 ? ($sum_siswa_p['sh'] / $jumlahSiswa) : 0;
             $rata_kls_lt = $jumlahSiswa > 0 ? ($sum_siswa_p['lt'] / $jumlahSiswa) : 0;
 
-            // Masukkan data untuk baris tabel per kelas
             $rekapYaumiyah[] = [
                 'rombel_name' => $rombel['rombel_name'],
                 'p_dzuhur'    => $rata_kls_dz,
@@ -303,7 +299,6 @@ class RekapSekolahController extends BaseController
                 'p_literasi'  => $rata_kls_lt,
             ];
 
-            // Akumulasikan persentase rata-rata kelas untuk dihitung tingkat sekolah
             if ($jumlahSiswa > 0) {
                 $sum_kelas_p['dzuhur']   += $rata_kls_dz;
                 $sum_kelas_p['ashar']    += $rata_kls_as;
@@ -317,7 +312,6 @@ class RekapSekolahController extends BaseController
             }
         }
 
-        // TAHAP 4: Hitung Rata-rata Sekolah (Total Rata-rata Kelas dibagi Jumlah Kelas)
         $rata_yaumiyah = [
             'dzuhur'   => $jumlahKelasAktif > 0 ? ($sum_kelas_p['dzuhur'] / $jumlahKelasAktif) : 0,
             'ashar'    => $jumlahKelasAktif > 0 ? ($sum_kelas_p['ashar'] / $jumlahKelasAktif) : 0,
@@ -331,7 +325,7 @@ class RekapSekolahController extends BaseController
         ];
 
         // =========================================================
-        // 3C. LOGIKA REKAP AL-QUR'AN (Rata-rata Nilai Kelas)
+        // 3C. LOGIKA REKAP AL-QUR'AN
         // =========================================================
         $rekapQuran = [];
         $tot_tahsin_sek = 0; $tot_tahfidz_sek = 0; $tot_kitabah_sek = 0;
@@ -339,8 +333,7 @@ class RekapSekolahController extends BaseController
 
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
-            
-            // Ambil data penilaian Quran untuk kelas ini
+
             $qData = $db->table('quran_penilaian qp')
                         ->join('class_rombel_students crs', 'crs.student_id = qp.student_id')
                         ->select('qp.tahsin_nilai, qp.tahfidz_nilai, qp.kitabah_nilai')
@@ -352,7 +345,6 @@ class RekapSekolahController extends BaseController
             $tahsin_sum = 0; $tahfidz_sum = 0; $kitabah_sum = 0;
             $tahsin_count = 0; $tahfidz_count = 0; $kitabah_count = 0;
 
-            // Kalkulasi rata-rata per siswa dengan mengkonversi koma ke titik
             foreach ($qData as $qd) {
                 if (!empty(trim($qd['tahsin_nilai']))) {
                     $tahsin_sum += (float)str_replace(',', '.', $qd['tahsin_nilai']);
@@ -372,7 +364,6 @@ class RekapSekolahController extends BaseController
             $avg_tahfidz_kls = $tahfidz_count > 0 ? ($tahfidz_sum / $tahfidz_count) : 0;
             $avg_kitabah_kls = $kitabah_count > 0 ? ($kitabah_sum / $kitabah_count) : 0;
 
-            // Akumulasi rata-rata total seluruh sekolah
             $tot_tahsin_sek += $tahsin_sum; $count_tahsin_sek += $tahsin_count;
             $tot_tahfidz_sek += $tahfidz_sum; $count_tahfidz_sek += $tahfidz_count;
             $tot_kitabah_sek += $kitabah_sum; $count_kitabah_sek += $kitabah_count;
@@ -391,20 +382,18 @@ class RekapSekolahController extends BaseController
             'kitabah' => $count_kitabah_sek > 0 ? ($tot_kitabah_sek / $count_kitabah_sek) : 0,
         ];
 
-       // =========================================================
-        // 3D. LOGIKA REKAP SPIRITUAL (Akumulasi Insiden / Catatan)
+        // =========================================================
+        // 3D. LOGIKA REKAP SPIRITUAL
         // =========================================================
         $total_sekolah_berdoa     = 0; $total_sekolah_kalimat = 0;
         $total_sekolah_shalat     = 0; $total_sekolah_salam   = 0;
         $total_sekolah_syukur     = 0; $total_sekolah_lingkungan = 0;
         $total_sekolah_toleransi  = 0;
-
         $rekapSpiritual = [];
 
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
 
-            // Ambil total catatan spiritual khusus untuk kelas ini pada bulan/semester terpilih
             $spiritual = $db->table('aspek_spiritual')
                             ->select('
                                 SUM(berdoa) as berdoa,
@@ -430,7 +419,6 @@ class RekapSekolahController extends BaseController
             $t  = (int)($spiritual['toleransi'] ?? 0);
             $ket = $spiritual['keterangan'] ?? '';
 
-            // Akumulasi total sekolah
             $total_sekolah_berdoa     += $b;
             $total_sekolah_kalimat    += $kt;
             $total_sekolah_shalat     += $sh;
@@ -455,19 +443,17 @@ class RekapSekolahController extends BaseController
         $grand_total_spiritual = $total_sekolah_berdoa + $total_sekolah_kalimat + $total_sekolah_shalat + $total_sekolah_salam + $total_sekolah_syukur + $total_sekolah_lingkungan + $total_sekolah_toleransi;
 
         // =========================================================
-        // 3E. LOGIKA REKAP SOSIAL (Akumulasi Insiden / Catatan)
+        // 3E. LOGIKA REKAP SOSIAL
         // =========================================================
-        $total_sekolah_disiplin       = 0; $total_sekolah_jujur   = 0;
-        $total_sekolah_percaya_diri   = 0; $total_sekolah_santun  = 0;
-        $total_sekolah_kerjasama      = 0; $total_sekolah_tj      = 0;
-        $total_sekolah_adil           = 0;
-
+        $total_sekolah_disiplin     = 0; $total_sekolah_jujur  = 0;
+        $total_sekolah_percaya_diri = 0; $total_sekolah_santun = 0;
+        $total_sekolah_kerjasama    = 0; $total_sekolah_tj     = 0;
+        $total_sekolah_adil         = 0;
         $rekapSosial = [];
 
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
 
-            // Ambil total catatan sosial disesuaikan dengan field di database
             $sosial = $db->table('aspek_sosial')
                             ->select('
                                 SUM(disiplin) as disiplin,
@@ -493,44 +479,42 @@ class RekapSekolahController extends BaseController
             $ad  = (int)($sosial['adil'] ?? 0);
             $ket = $sosial['keterangan'] ?? '';
 
-            // Akumulasi total sekolah
-            $total_sekolah_disiplin       += $ds;
-            $total_sekolah_jujur          += $jj;
-            $total_sekolah_percaya_diri   += $pd;
-            $total_sekolah_santun         += $st;
-            $total_sekolah_kerjasama      += $kj;
-            $total_sekolah_tj             += $tj;
-            $total_sekolah_adil           += $ad;
+            $total_sekolah_disiplin     += $ds;
+            $total_sekolah_jujur        += $jj;
+            $total_sekolah_percaya_diri += $pd;
+            $total_sekolah_santun       += $st;
+            $total_sekolah_kerjasama    += $kj;
+            $total_sekolah_tj           += $tj;
+            $total_sekolah_adil         += $ad;
 
             $rekapSosial[] = [
-                'rombel_name'      => $rombel['rombel_name'],
-                'disiplin'         => $ds,
-                'jujur'            => $jj,
-                'percaya_diri'     => $pd,
-                'santun'           => $st,
-                'kerjasama'        => $kj,
-                'tanggung_jawab'   => $tj,
-                'adil'             => $ad,
-                'keterangan'       => $ket
+                'rombel_name'    => $rombel['rombel_name'],
+                'disiplin'       => $ds,
+                'jujur'          => $jj,
+                'percaya_diri'   => $pd,
+                'santun'         => $st,
+                'kerjasama'      => $kj,
+                'tanggung_jawab' => $tj,
+                'adil'           => $ad,
+                'keterangan'     => $ket
             ];
         }
 
         $grand_total_sosial = $total_sekolah_disiplin + $total_sekolah_jujur + $total_sekolah_percaya_diri + $total_sekolah_santun + $total_sekolah_kerjasama + $total_sekolah_tj + $total_sekolah_adil;
-        
+
         // =========================================================
-        // 3F. LOGIKA REKAP PEMINATAN & PRAMUKA (Per Kelas)
+        // 3F. LOGIKA REKAP PEMINATAN & PRAMUKA
         // =========================================================
         $rekapPemPra = [];
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
 
-            // Menggunakan AVG() untuk mencari rata-rata
             $pemData = $db->table('peminatan_grades')
                             ->select('AVG(nilai) as rata_peminatan')
                             ->where('rombel_id', $rombel_id)
-                            ->whereIn('bulan', $bulan_array) 
+                            ->whereIn('bulan', $bulan_array)
                             ->where('tahun_ajaran', $tahunAjaranStr)
-->where('semester', $semesterDb)
+                            ->where('semester', $semesterDb)
                             ->get()->getRowArray();
 
             $praData = $db->table('pramuka_grades')
@@ -538,51 +522,45 @@ class RekapSekolahController extends BaseController
                             ->where('rombel_id', $rombel_id)
                             ->whereIn('bulan', $bulan_array)
                             ->where('tahun_ajaran', $tahunAjaranStr)
-->where('semester', $semesterDb)
+                            ->where('semester', $semesterDb)
                             ->get()->getRowArray();
 
             $rekapPemPra[] = [
                 'rombel_name' => $rombel['rombel_name'],
-                // round() digunakan agar angka di belakang koma lebih rapi (maksimal 2 digit)
                 'peminatan'   => round((float)($pemData['rata_peminatan'] ?? 0), 2),
                 'pramuka'     => round((float)($praData['rata_pramuka'] ?? 0), 2)
             ];
         }
 
         // =========================================================
-        // 3G. LOGIKA REKAP ESKUL (Per Kelompok)
+        // 3G. LOGIKA REKAP ESKUL
         // =========================================================
         $rekapEskul = [];
-        
         if ($db->tableExists('eskul_groups')) {
             $daftarKelompok = $db->table('eskul_groups')->orderBy('nama_kelompok', 'ASC')->get()->getResultArray();
-            
+
             foreach ($daftarKelompok as $kelompok) {
                 $kelompok_id = $kelompok['id'];
 
-                // Menggunakan AVG() untuk mencari rata-rata
                 $eskulData = $db->table('eskul_grades')
                                 ->select('AVG(nilai) as rata_nilai')
                                 ->where('group_id', $kelompok_id)
                                 ->whereIn('bulan', $bulan_array)
                                 ->where('tahun_ajaran', $tahunAjaranStr)
-->where('semester', $semesterDb)
+                                ->where('semester', $semesterDb)
                                 ->get()->getRowArray();
 
                 $rekapEskul[] = [
                     'nama_kelompok' => $kelompok['nama_kelompok'],
-                    // Kehadiran dihilangkan, langsung ke nilai rata-rata
                     'nilai'         => round((float)($eskulData['rata_nilai'] ?? 0), 2)
                 ];
             }
         }
 
         // =========================================================
-        // 3H. LOGIKA REKAP NILAI SUMATIF (Jul-Nov / Jan-Mei) & ASAS (Des / Jun)
+        // 3H. LOGIKA REKAP NILAI SUMATIF & ASAS
         // =========================================================
-
-        // Helper singkat nama mapel agar header tabel rapi & tidak terpotong
-        $singkatMapel = function($nama) {
+        $singkatMapel = function ($nama) {
             $mapSingkatan = [
                 'pendidikan jasmani, olahraga dan kesehatan' => 'PJOK',
                 'ilmu pengetahuan alam'                      => 'IPA',
@@ -604,7 +582,6 @@ class RekapSekolahController extends BaseController
             if (isset($mapSingkatan[$lower])) {
                 return $mapSingkatan[$lower];
             }
-            // Jika masih panjang (> 10 huruf), ambil singkatan huruf depan tiap kata
             if (strlen($nama) > 10 && str_word_count($nama) > 1) {
                 $words = explode(' ', $nama);
                 $inisial = '';
@@ -616,41 +593,37 @@ class RekapSekolahController extends BaseController
             return $nama;
         };
 
-        $daftarMapel = [];
-        $mapelDitemukan = []; 
-
-        // Setup Tabel Master
-        $tabelMapel = $db->tableExists('master_subjects') ? 'master_subjects' : ($db->tableExists('subjects') ? 'subjects' : 'mata_pelajaran');
-        $mapelFields = $db->getFieldNames($tabelMapel);
-        $kolomNamaMapel = in_array('subject_name', $mapelFields) ? 'subject_name' : (in_array('nama_mapel', $mapelFields) ? 'nama_mapel' : 'name');
+        $daftarMapel      = [];
+        $mapelDitemukan   = [];
+        $tabelMapel       = $db->tableExists('master_subjects') ? 'master_subjects' : ($db->tableExists('subjects') ? 'subjects' : 'mata_pelajaran');
+        $mapelFields      = $db->getFieldNames($tabelMapel);
+        $kolomNamaMapel   = in_array('subject_name', $mapelFields) ? 'subject_name' : (in_array('nama_mapel', $mapelFields) ? 'nama_mapel' : 'name');
         $hasCombinedTable = $db->tableExists('schedule_combined_subjects');
 
-        // Ambil Jadwal Aktif Sekolah
-        $jadwalAktif = $db->tableExists('schedule_versions') ? 
-                       $db->table('schedule_versions')->where('academic_year_id', $idTahunAjaran)->where('is_active', 1)->get()->getRowArray() : null;
-                       
+        $jadwalAktif = $db->tableExists('schedule_versions')
+            ? $db->table('schedule_versions')->where('academic_year_id', $idTahunAjaran)->where('is_active', 1)->get()->getRowArray()
+            : null;
+
         if (!$jadwalAktif && $db->tableExists('schedule_versions')) {
             $jadwalAktif = $db->table('schedule_versions')->where('is_active', 1)->get()->getRowArray();
         }
 
-        // Tarik Semua Mapel dari Jadwal Tingkat Sekolah
         if ($jadwalAktif) {
-            $jadwalAktifId = $jadwalAktif['id'];
-            $csFields = $db->getFieldNames('class_schedules');
-            $kolomSubjectId = in_array('subject_id', $csFields) ? 'subject_id' : 'mapel_id';
+            $jadwalAktifId   = $jadwalAktif['id'];
+            $csFields        = $db->getFieldNames('class_schedules');
+            $kolomSubjectId  = in_array('subject_id', $csFields) ? 'subject_id' : 'mapel_id';
             $kolomCombinedId = in_array('combined_subject_id', $csFields) ? 'combined_subject_id' : null;
 
-            // A. AMBIL MAPEL GABUNGAN
             if ($kolomCombinedId && $hasCombinedTable) {
                 $mapelGabungan = $db->table('class_schedules cs')
-                             ->select("cs.{$kolomCombinedId} as combined_id, c.combined_name")  
-                             ->join("schedule_combined_subjects c", "c.id = cs.{$kolomCombinedId}", 'left') 
+                             ->select("cs.{$kolomCombinedId} as combined_id, c.combined_name")
+                             ->join("schedule_combined_subjects c", "c.id = cs.{$kolomCombinedId}", 'left')
                              ->where('cs.version_id', $jadwalAktifId)
                              ->where("cs.{$kolomCombinedId} IS NOT NULL")
                              ->where("cs.{$kolomCombinedId} !=", 0)
                              ->groupBy("cs.{$kolomCombinedId}")
                              ->get()->getResultArray();
-                             
+
                 foreach ($mapelGabungan as $mg) {
                     $namaMapel = trim($mg['combined_name'] ?? '');
                     if (empty($namaMapel) || stripos($namaMapel, 'Bimbingan Konseling') !== false || strtoupper($namaMapel) === 'BK') {
@@ -659,32 +632,31 @@ class RekapSekolahController extends BaseController
                     $cId = 'C_' . $mg['combined_id'];
                     if (!in_array($cId, $mapelDitemukan)) {
                         $daftarMapel[] = [
-                            'id'            => $cId,
-                            'nama_mapel'    => $namaMapel,
-                            'nama_singkat'  => $singkatMapel($namaMapel)
+                            'id'           => $cId,
+                            'nama_mapel'   => $namaMapel,
+                            'nama_singkat' => $singkatMapel($namaMapel)
                         ];
                         $mapelDitemukan[] = $cId;
                     }
                 }
             }
 
-            // B. AMBIL MAPEL REGULER
             $queryReguler = $db->table('class_schedules cs')
                           ->select("cs.{$kolomSubjectId} as id, s.{$kolomNamaMapel} as subject_name")
                           ->join("{$tabelMapel} s", "s.id = cs.{$kolomSubjectId}", 'left')
                           ->where('cs.version_id', $jadwalAktifId)
                           ->where("cs.{$kolomSubjectId} IS NOT NULL")
                           ->where("cs.{$kolomSubjectId} !=", 0);
-                          
+
             if ($kolomCombinedId) {
                 $queryReguler->groupStart()
                              ->where("cs.{$kolomCombinedId} IS NULL")
                              ->orWhere("cs.{$kolomCombinedId}", 0)
                              ->groupEnd();
             }
-            
+
             $mapelReguler = $queryReguler->groupBy("cs.{$kolomSubjectId}")->get()->getResultArray();
-                          
+
             foreach ($mapelReguler as $m) {
                 $namaMapel = trim($m['subject_name'] ?? '');
                 if (empty($namaMapel) || stripos($namaMapel, 'Bimbingan Konseling') !== false || strtoupper($namaMapel) === 'BK') {
@@ -693,22 +665,20 @@ class RekapSekolahController extends BaseController
                 $mId = 'S_' . $m['id'];
                 if (!in_array($mId, $mapelDitemukan)) {
                     $daftarMapel[] = [
-                        'id'            => $mId,
-                        'nama_mapel'    => $namaMapel,
-                        'nama_singkat'  => $singkatMapel($namaMapel)
+                        'id'           => $mId,
+                        'nama_mapel'   => $namaMapel,
+                        'nama_singkat' => $singkatMapel($namaMapel)
                     ];
                     $mapelDitemukan[] = $mId;
                 }
             }
         }
 
-        usort($daftarMapel, function($a, $b) {
+        usort($daftarMapel, function ($a, $b) {
             return strcmp($a['nama_singkat'], $b['nama_singkat']);
         });
 
-        // ---------------------------------------------------------
-        // 3H-1. PERHITUNGAN NILAI SUMATIF (Hanya Jul-Nov & Jan-Mei)
-        // ---------------------------------------------------------
+        // 3H-1. PERHITUNGAN NILAI SUMATIF
         $bulanValidSumatif = ['01', '02', '03', '04', '05', '07', '08', '09', '10', '11'];
         $bulanSumatif      = array_values(array_intersect($bulan_array, $bulanValidSumatif));
 
@@ -765,7 +735,6 @@ class RekapSekolahController extends BaseController
                 }
             }
 
-            // Rekap All Mapel Sumatif untuk Kelas ini
             if (!empty($mapelIds) && !empty($bulanSumatif)) {
                 $am = $db->table('nilai_sumatif')
                          ->select('
@@ -798,7 +767,6 @@ class RekapSekolahController extends BaseController
             $rekapSumatif[] = $rowNilai;
         }
 
-        // Statistik Sekolah per Mapel (Sumatif)
         foreach ($daftarMapel as $mapel) {
             $mapel_id = $mapel['id'];
             if (!empty($rombelIds) && !empty($bulanSumatif)) {
@@ -829,7 +797,6 @@ class RekapSekolahController extends BaseController
             }
         }
 
-        // Statistik Rekap Sekolah All Mapel (Sumatif)
         $statAllMapelSekolah = ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
         if (!empty($rombelIds) && !empty($mapelIds) && !empty($bulanSumatif)) {
             $asData = $db->table('nilai_sumatif')
@@ -858,13 +825,11 @@ class RekapSekolahController extends BaseController
             ];
         }
 
-        // ---------------------------------------------------------
-        // 3H-2. PERHITUNGAN NILAI ASAS (Khusus Bulan Juni / Desember & Semesteran)
-        // ---------------------------------------------------------
-        $tampilkanAsas    = ($tipe_filter === 'semester') || in_array($bulan, ['06', '12']);
-        $rekapAsas        = [];
-        $rataAsasMapel    = [];
-        $statAsasMapel    = [];
+        // 3H-2. PERHITUNGAN NILAI ASAS
+        $tampilkanAsas      = ($tipe_filter === 'semester') || in_array($bulan, ['06', '12']);
+        $rekapAsas          = [];
+        $rataAsasMapel      = [];
+        $statAsasMapel      = [];
         $statAllAsasSekolah = ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
 
         if ($tampilkanAsas) {
@@ -887,7 +852,7 @@ class RekapSekolahController extends BaseController
                              ->where('mapel_id', $mapel_id)
                              ->where('academic_year_id', $idTahunAjaran)
                              ->where('semester', $semesterDb)
-                             ->where('student_id !=', 0) // Abaikan baris bobot mapel
+                             ->where('student_id !=', 0)
                              ->where('gabungan >', 0)
                              ->get()->getRowArray();
 
@@ -911,7 +876,6 @@ class RekapSekolahController extends BaseController
                     }
                 }
 
-                // Rekap All Mapel ASAS per Kelas
                 if (!empty($mapelIds)) {
                     $amAsas = $db->table('nilai_asas')
                                  ->select('
@@ -945,7 +909,6 @@ class RekapSekolahController extends BaseController
                 $rekapAsas[] = $rowAsas;
             }
 
-            // Statistik Sekolah per Mapel (ASAS)
             foreach ($daftarMapel as $mapel) {
                 $mapel_id = $mapel['id'];
                 if (!empty($rombelIds)) {
@@ -977,7 +940,6 @@ class RekapSekolahController extends BaseController
                 }
             }
 
-            // Statistik Rekap Sekolah All Mapel (ASAS)
             if (!empty($rombelIds) && !empty($mapelIds)) {
                 $asData = $db->table('nilai_asas')
                              ->select('
@@ -1008,7 +970,7 @@ class RekapSekolahController extends BaseController
         }
 
         // =========================================================
-        // 3I. LOGIKA REKAP ANEKDOT (Akumulasi Insiden / Catatan)
+        // 3I. LOGIKA REKAP ANEKDOT
         // =========================================================
         $rekapAnekdot = [];
         $total_sekolah_anekdot = 0;
@@ -1016,7 +978,6 @@ class RekapSekolahController extends BaseController
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
 
-            // Menggunakan tabel 'catatan_anekdot' dan kolom 'kejadian'
             $anekdot = $db->table('catatan_anekdot a')
                             ->join('class_rombel_students crs', 'crs.student_id = a.student_id', 'left')
                             ->select('
@@ -1049,7 +1010,6 @@ class RekapSekolahController extends BaseController
         foreach ($daftarRombel as $rombel) {
             $rombel_id = $rombel['id'];
 
-            // Menggunakan tabel 'catatan_prestasi', kolom 'nama_prestasi', dan filter 'created_at'
             $prestasi = $db->table('catatan_prestasi p')
                             ->join('class_rombel_students crs', 'crs.student_id = p.student_id', 'left')
                             ->select('
@@ -1057,7 +1017,7 @@ class RekapSekolahController extends BaseController
                                 GROUP_CONCAT(NULLIF(p.nama_prestasi, "") SEPARATOR ", ") as keterangan
                             ')
                             ->where('crs.rombel_id', $rombel_id)
-                            ->whereIn('MONTH(p.created_at)', $bulan_array) // Filter menggunakan created_at karena tidak ada field tanggal
+                            ->whereIn('MONTH(p.created_at)', $bulan_array)
                             ->where('YEAR(p.created_at)', $tahun)
                             ->get()->getRowArray();
 
@@ -1074,17 +1034,78 @@ class RekapSekolahController extends BaseController
         }
 
         // =========================================================
-        // 4. KIRIM SEMUA DATA KE VIEW
+        // 4. SIAPKAN PAYLOAD JSON GRAFIK UNTUK MODE PRESENTASI
         // =========================================================
-        $data = [
-            'tipe_filter'     => $tipe_filter,
-            'bulan'           => $bulan,
-            'semester'        => $semester,
-            'tahun'           => $tahun,
-            
+        $sumatifMapelAvg    = [];
+        $sumatifMapelTuntas = [];
+        $asasMapelAvg       = [];
+        $asasMapelTuntas    = [];
+
+        foreach ($daftarMapel as $m) {
+            $mid = $m['id'];
+            $sumatifMapelAvg[]    = (isset($rataSumatifMapel[$mid]) && $rataSumatifMapel[$mid]['count'] > 0) ? round($rataSumatifMapel[$mid]['total'] / $rataSumatifMapel[$mid]['count']) : 0;
+            $sumatifMapelTuntas[] = round($statSumatifMapel[$mid]['persen_tuntas'] ?? 0);
+            $asasMapelAvg[]       = (isset($rataAsasMapel[$mid]) && $rataAsasMapel[$mid]['count'] > 0) ? round($rataAsasMapel[$mid]['total'] / $rataAsasMapel[$mid]['count']) : 0;
+            $asasMapelTuntas[]    = round($statAsasMapel[$mid]['persen_tuntas'] ?? 0);
+        }
+
+        $chartPayload = [
+            'kelasLabels'         => array_column($rekapAbsensi, 'rombel_name'),
+            'absenH'              => array_map(fn($r) => round($r['persen_h']), $rekapAbsensi),
+            'absenS'              => array_map(fn($r) => round($r['persen_s']), $rekapAbsensi),
+            'absenI'              => array_map(fn($r) => round($r['persen_i']), $rekapAbsensi),
+            'absenA'              => array_map(fn($r) => round($r['persen_a']), $rekapAbsensi),
+            'absenT'              => array_map(fn($r) => round($r['persen_t']), $rekapAbsensi),
+            'kepLabels'           => array_column($rekapKepatuhan, 'rombel_name'),
+            'kepTotal'            => array_map(fn($r) => $r['seragam'] + $r['atribut'] + $r['bersih_diri'] + $r['terlambat'] + $r['aturan_kelas'] + $r['masjid'], $rekapKepatuhan),
+            'kepIndikator'        => [$total_sekolah_seragam, $total_sekolah_atribut, $total_sekolah_bersih, $total_sekolah_lambat, $total_sekolah_aturan, $total_sekolah_masjid],
+            'spiLabels'           => array_column($rekapSpiritual, 'rombel_name'),
+            'spiTotal'            => array_map(fn($r) => $r['berdoa'] + $r['kalimat_thoyibah'] + $r['shalat'] + $r['salam'] + $r['syukur'] + $r['lingkungan'] + $r['toleransi'], $rekapSpiritual),
+            'sosLabels'           => array_column($rekapSosial, 'rombel_name'),
+            'sosTotal'            => array_map(fn($r) => $r['disiplin'] + $r['jujur'] + $r['percaya_diri'] + $r['santun'] + $r['kerjasama'] + $r['tanggung_jawab'] + $r['adil'], $rekapSosial),
+            'yaumiyahVals'        => [
+                round($rata_yaumiyah['dzuhur']), round($rata_yaumiyah['ashar']), round($rata_yaumiyah['bakdiah']),
+                round($rata_yaumiyah['duha']), round($rata_yaumiyah['tahajud']), round($rata_yaumiyah['tilawah']),
+                round($rata_yaumiyah['infaq']), round($rata_yaumiyah['shaum']), round($rata_yaumiyah['literasi'])
+            ],
+            'quranLabels'         => array_column($rekapQuran, 'rombel_name'),
+            'quranTahsin'         => array_map(fn($r) => round($r['avg_tahsin']), $rekapQuran),
+            'quranTahfidz'        => array_map(fn($r) => round($r['avg_tahfidz']), $rekapQuran),
+            'quranKitabah'        => array_map(fn($r) => round($r['avg_kitabah']), $rekapQuran),
+            'pemLabels'           => array_column($rekapPemPra, 'rombel_name'),
+            'pemVals'             => array_map(fn($r) => round((float)$r['peminatan']), $rekapPemPra),
+            'praVals'             => array_map(fn($r) => round((float)$r['pramuka']), $rekapPemPra),
+            'eskulLabels'         => array_column($rekapEskul, 'nama_kelompok'),
+            'eskulVals'           => array_map(fn($r) => round((float)$r['nilai']), $rekapEskul),
+            'mapelLabels'         => array_column($daftarMapel, 'nama_singkat'),
+            'sumatifMapelAvg'     => $sumatifMapelAvg,
+            'sumatifMapelTuntas'  => $sumatifMapelTuntas,
+            'sumatifKelasLabels'  => array_column($rekapSumatif, 'rombel_name'),
+            'sumatifKelasAvg'     => array_map(fn($r) => round($r['all_mapel']['avg'] ?? 0), $rekapSumatif),
+            'tampilkanAsas'       => $tampilkanAsas,
+            'asasMapelAvg'        => $asasMapelAvg,
+            'asasMapelTuntas'     => $asasMapelTuntas,
+            'asasKelasLabels'     => array_column($rekapAsas, 'rombel_name'),
+            'asasKelasAvg'        => array_map(fn($r) => round($r['all_mapel']['avg'] ?? 0), $rekapAsas),
+            'anekdotTotal'        => array_column($rekapAnekdot, 'total'),
+            'prestasiTotal'       => array_column($rekapPrestasi, 'total'),
+        ];
+
+        // =========================================================
+        // 5. KIRIM SEMUA DATA KE VIEW
+        // =========================================================
+        return [
+            'tipe_filter'      => $tipe_filter,
+            'bulan'            => $bulan,
+            'semester'         => $semester,
+            'tahun'            => $tahun,
+            'namaBulan'        => $namaBulan,
+            'periodeTeks'      => $periodeTeks,
+            'chartPayloadJson' => json_encode($chartPayload),
+
             // Variabel Absensi
             'hariEfektif'     => $hariEfektif,
-            'hariEfektifList' => $hariEfektifList, 
+            'hariEfektifList' => $hariEfektifList,
             'rekapAbsensi'    => $rekapAbsensi,
             'tingkatCounts'   => $tingkatCounts,
             'rekapTingkat'    => $rekapTingkat,
@@ -1106,7 +1127,7 @@ class RekapSekolahController extends BaseController
             'total_sekolah_aturan'  => $total_sekolah_aturan,
             'total_sekolah_masjid'  => $total_sekolah_masjid,
             'grand_total_kasus'     => $grand_total_kasus,
-            
+
             // Variabel Yaumiyah
             'rekapYaumiyah' => $rekapYaumiyah,
             'rata_yaumiyah' => $rata_yaumiyah,
@@ -1115,18 +1136,18 @@ class RekapSekolahController extends BaseController
             'rekapQuran'         => $rekapQuran,
             'rata_quran_sekolah' => $rata_quran_sekolah,
 
-            // Variabel Spiritual (Perbaikan)
-            'rekapSpiritual'            => $rekapSpiritual,
-            'total_sekolah_berdoa'      => $total_sekolah_berdoa,
-            'total_sekolah_kalimat'     => $total_sekolah_kalimat,
-            'total_sekolah_shalat'      => $total_sekolah_shalat,
-            'total_sekolah_salam'       => $total_sekolah_salam,
-            'total_sekolah_syukur'      => $total_sekolah_syukur,
-            'total_sekolah_lingkungan'  => $total_sekolah_lingkungan,
-            'total_sekolah_toleransi'   => $total_sekolah_toleransi,
-            'grand_total_spiritual'     => $grand_total_spiritual,
+            // Variabel Spiritual
+            'rekapSpiritual'           => $rekapSpiritual,
+            'total_sekolah_berdoa'     => $total_sekolah_berdoa,
+            'total_sekolah_kalimat'    => $total_sekolah_kalimat,
+            'total_sekolah_shalat'     => $total_sekolah_shalat,
+            'total_sekolah_salam'      => $total_sekolah_salam,
+            'total_sekolah_syukur'     => $total_sekolah_syukur,
+            'total_sekolah_lingkungan' => $total_sekolah_lingkungan,
+            'total_sekolah_toleransi'  => $total_sekolah_toleransi,
+            'grand_total_spiritual'    => $grand_total_spiritual,
 
-            // Variabel Sosial (Revisi)
+            // Variabel Sosial
             'rekapSosial'                  => $rekapSosial,
             'total_sekolah_disiplin'       => $total_sekolah_disiplin,
             'total_sekolah_jujur'          => $total_sekolah_jujur,
@@ -1141,15 +1162,15 @@ class RekapSekolahController extends BaseController
             'rekapPemPra' => $rekapPemPra,
 
             // Variabel Eskul
-            'rekapEskul'  => $rekapEskul,
+            'rekapEskul' => $rekapEskul,
 
-           // Variabel Nilai Sumatif & ASAS
+            // Variabel Nilai Sumatif & ASAS
             'daftarMapel'         => $daftarMapel,
             'rekapSumatif'        => $rekapSumatif,
             'rataSumatifMapel'    => $rataSumatifMapel,
             'statSumatifMapel'    => $statSumatifMapel,
             'statAllMapelSekolah' => $statAllMapelSekolah,
-            
+
             'tampilkanAsas'       => $tampilkanAsas,
             'rekapAsas'           => $rekapAsas,
             'rataAsasMapel'       => $rataAsasMapel,
@@ -1162,44 +1183,40 @@ class RekapSekolahController extends BaseController
             'rekapPrestasi'          => $rekapPrestasi,
             'total_sekolah_prestasi' => $total_sekolah_prestasi,
         ];
-
-        return view('admin/rekap_sekolah/index', $data);
     }
 
-    
-
     // =========================================================
-    // 5. METHOD CRUD HARI EFEKTIF (Dipindah dari AbsensiController)
+    // METHOD CRUD HARI EFEKTIF
     // =========================================================
     public function setHari()
     {
-        $db = \Config\Database::connect();
+        $db    = \Config\Database::connect();
         $bulan = $this->request->getPost('bulan');
         $tahun = $this->request->getPost('tahun');
         $hari  = $this->request->getPost('jumlah_hari');
 
         $builder = $db->table('hari_efektif');
         $cek = $builder->where(['bulan' => $bulan, 'tahun' => $tahun])->get()->getRow();
-        
+
         if ($cek) {
             $builder->where('id', $cek->id)->update(['jumlah_hari' => $hari]);
         } else {
             $builder->insert(['bulan' => $bulan, 'tahun' => $tahun, 'jumlah_hari' => $hari]);
         }
-        
+
         return redirect()->back()->with('success', 'Hari efektif berhasil disimpan.');
     }
 
     public function getHari()
     {
-        $db = \Config\Database::connect();
+        $db    = \Config\Database::connect();
         $bulan = $this->request->getGet('bulan');
         $tahun = $this->request->getGet('tahun');
-        
+
         $cek = $db->table('hari_efektif')
                   ->where(['bulan' => $bulan, 'tahun' => $tahun])
                   ->get()->getRowArray();
-                  
+
         return $this->response->setJSON([
             'jumlah_hari' => $cek ? $cek['jumlah_hari'] : ''
         ]);

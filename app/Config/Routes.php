@@ -268,6 +268,7 @@ $routes->group('admin/rekap-sekolah', static function($routes) {
     // Arahkan rute hari efektif ke method di Controller BARU
     $routes->post('set-hari', 'RekapSekolahController::setHari');
     $routes->get('get-hari', 'RekapSekolahController::getHari');
+    $routes->get('presentasi', 'RekapSekolahController::presentasi');
 });
 
 $routes->group('siswa/yaumiyah', static function($routes) {

@@ -114,6 +114,9 @@ table.table-sumatif th {
                 </h4>
             </div>
             <div class="d-flex gap-2">
+                <a href="<?= base_url('admin/rekap-sekolah/presentasi?' . http_build_query(['tipe_filter' => $tipe_filter, 'bulan' => $bulan, 'semester' => $semester, 'tahun' => $tahun])) ?>" class="btn btn-warning btn-sm fw-bold text-dark">
+    <i class="fas fa-tv me-1"></i> Mode Presentasi
+</a>
                 <button onclick="window.print()" class="btn btn-outline-primary btn-sm fw-bold">
                     <i class="fas fa-print me-1"></i> Cetak PDF
                 </button>
