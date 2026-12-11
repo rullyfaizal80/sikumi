@@ -74,6 +74,30 @@
             table.table-kepatuhan th { background-color: #f1daeb !important; border-bottom: 3px solid #d4abc9 !important; }
             .bg-tosca, .bg-pink { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
+
+       /* Ukuran compact & lebar kolom seragam untuk tabel Sumatif dan ASAS */
+table.table-sumatif {
+    font-size: 10.5px;
+    table-layout: fixed;
+    width: 100%;
+}
+table.table-sumatif th, table.table-sumatif td {
+    padding: 4px 2px;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+table.table-sumatif th {
+    font-size: 10px;
+}
+.col-kelas-sumatif { width: 52px; }
+.col-indikator { width: 62px; }
+.col-all-mapel {
+    width: 54px;
+    background-color: #fff8e1 !important;
+    font-weight: bold;
+    border-left: 2px solid #1976d2 !important;
+}
     </style>
 </head>
 <body>
@@ -265,78 +289,78 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <?php 
-                            $currentTingkat = '';
-                            if (!empty($rekapAbsensi)):
-                            foreach ($rekapAbsensi as $rs): 
-                        ?>
-                            <tr>
-                                <td class="col-kelas"><?= esc($rs['rombel_name']) ?></td>
-                                <td><?= number_format($rs['persen_h'], 2, ',', '.') ?>%</td>
-                                <td><?= number_format($rs['persen_s'], 2, ',', '.') ?>%</td>
-                                <td class="fw-bold"><?= $rs['jumlah_s'] ?? 0 ?></td>
-                                <td><?= number_format($rs['persen_i'], 2, ',', '.') ?>%</td>
-                                <td class="fw-bold"><?= $rs['jumlah_i'] ?? 0 ?></td>
-                                <td><?= number_format($rs['persen_a'], 2, ',', '.') ?>%</td>
-                                <td class="fw-bold"><?= $rs['jumlah_a'] ?? 0 ?></td>
-                                <td><?= number_format($rs['persen_t'], 2, ',', '.') ?>%</td>
-                                
-                                <?php if ($rs['tingkat'] !== $currentTingkat): ?>
-                                    <?php 
-                                        $rowspan = $tingkatCounts[$rs['tingkat']];
-                                        $targetTingkat = $rekapTingkat[$rs['tingkat']]['target'];
-                                        $persenTingkat = $targetTingkat > 0 ? ($rekapTingkat[$rs['tingkat']]['h'] / $targetTingkat) * 100 : 0;
-                                    ?>
-                                    <td rowspan="<?= $rowspan ?>" style="font-weight: bold; background-color: #f8f9fa;">
-                                        <?= number_format($persenTingkat, 1, ',', '.') ?>%
-                                    </td>
-                                    <td rowspan="<?= $rowspan ?>" style="background-color: #f8f9fa;">
-                                        Kelas <?= esc($rs['tingkat']) ?>
-                                    </td>
-                                    <?php $currentTingkat = $rs['tingkat']; ?>
-                                <?php endif; ?>
-                            </tr>
-                        <?php 
-                            endforeach; 
-                            else: 
-                        ?>
-                            <tr><td colspan="11" class="text-center py-4">Data absensi belum tersedia</td></tr>
-                        <?php endif; ?>
-                        
-                        <!-- Rata-rata Total Absensi -->
-                        <?php if (!empty($rekapAbsensi)): ?>
-                        <tr>
-                            <td class="col-rata py-2">Rata-rata / Total</td>
-                            <td class="bg-tosca"><?= number_format($avg_h ?? 0, 2, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($avg_s ?? 0, 2, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= $totalSemuaS ?? 0 ?></td>
-                            <td class="bg-tosca"><?= number_format($avg_i ?? 0, 2, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= $totalSemuaI ?? 0 ?></td>
-                            <td class="bg-tosca"><?= number_format($avg_a ?? 0, 2, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= $totalSemuaA ?? 0 ?></td>
-                            <td class="bg-tosca"><?= number_format($avg_t ?? 0, 2, ',', '.') ?>%</td>
-                            <td colspan="2" class="bg-tosca"><?= number_format($avg_h ?? 0, 1, ',', '.') ?>%</td>
-                        </tr>
-                        <?php endif; ?>
-                        <tr>
-                            <td colspan="11" class="bg-secondary text-white font-weight-bold py-2" style="text-align: center; letter-spacing: 1px;">
-                                <?php 
-                                    if ($tipe_filter == 'semester') {
-                                        echo "TOTAL HARI EFEKTIF SEMESTER " . strtoupper($semester) . ": " . $hariEfektif . " HARI";
-                                    } else {
-                                        echo "HARI EFEKTIF BULAN " . strtoupper($namaBulan[$bulan]) . " " . $tahun . ": " . $hariEfektif . " HARI";
-                                    }
-                                ?>
-                            </td>
-                        </tr>
-                    </tbody>
+        <?php 
+            $currentTingkat = '';
+            if (!empty($rekapAbsensi)):
+            foreach ($rekapAbsensi as $rs): 
+        ?>
+            <tr>
+                <td class="col-kelas"><?= esc($rs['rombel_name']) ?></td>
+                <td><?= number_format(round($rs['persen_h']), 0, ',', '.') ?>%</td>
+                <td><?= number_format(round($rs['persen_s']), 0, ',', '.') ?>%</td>
+                <td class="fw-bold"><?= $rs['jumlah_s'] ?? 0 ?></td>
+                <td><?= number_format(round($rs['persen_i']), 0, ',', '.') ?>%</td>
+                <td class="fw-bold"><?= $rs['jumlah_i'] ?? 0 ?></td>
+                <td><?= number_format(round($rs['persen_a']), 0, ',', '.') ?>%</td>
+                <td class="fw-bold"><?= $rs['jumlah_a'] ?? 0 ?></td>
+                <td><?= number_format(round($rs['persen_t']), 0, ',', '.') ?>%</td>
+                
+                <?php if ($rs['tingkat'] !== $currentTingkat): ?>
+                    <?php 
+                        $rowspan = $tingkatCounts[$rs['tingkat']];
+                        $targetTingkat = $rekapTingkat[$rs['tingkat']]['target'];
+                        $persenTingkat = $targetTingkat > 0 ? ($rekapTingkat[$rs['tingkat']]['h'] / $targetTingkat) * 100 : 0;
+                    ?>
+                    <td rowspan="<?= $rowspan ?>" style="font-weight: bold; background-color: #f8f9fa;">
+                        <?= number_format(round($persenTingkat), 0, ',', '.') ?>%
+                    </td>
+                    <td rowspan="<?= $rowspan ?>" style="background-color: #f8f9fa;">
+                        Kelas <?= esc($rs['tingkat']) ?>
+                    </td>
+                    <?php $currentTingkat = $rs['tingkat']; ?>
+                <?php endif; ?>
+            </tr>
+        <?php 
+            endforeach; 
+            else: 
+        ?>
+            <tr><td colspan="11" class="text-center py-4">Data absensi belum tersedia</td></tr>
+        <?php endif; ?>
+        
+        <!-- Rata-rata Total Absensi -->
+        <?php if (!empty($rekapAbsensi)): ?>
+        <tr>
+            <td class="col-rata py-2">Rata-rata / Total</td>
+            <td class="bg-tosca"><?= number_format(round($avg_h ?? 0), 0, ',', '.') ?>%</td>
+            <td class="bg-tosca"><?= number_format(round($avg_s ?? 0), 0, ',', '.') ?>%</td>
+            <td class="bg-tosca"><?= $totalSemuaS ?? 0 ?></td>
+            <td class="bg-tosca"><?= number_format(round($avg_i ?? 0), 0, ',', '.') ?>%</td>
+            <td class="bg-tosca"><?= $totalSemuaI ?? 0 ?></td>
+            <td class="bg-tosca"><?= number_format(round($avg_a ?? 0), 0, ',', '.') ?>%</td>
+            <td class="bg-tosca"><?= $totalSemuaA ?? 0 ?></td>
+            <td class="bg-tosca"><?= number_format(round($avg_t ?? 0), 0, ',', '.') ?>%</td>
+            <td colspan="2" class="bg-tosca"><?= number_format(round($avg_h ?? 0), 0, ',', '.') ?>%</td>
+        </tr>
+        <?php endif; ?>
+        <tr>
+            <td colspan="11" class="bg-secondary text-white font-weight-bold py-2" style="text-align: center; letter-spacing: 1px;">
+                <?php 
+                    if ($tipe_filter == 'semester') {
+                        echo "TOTAL HARI EFEKTIF SEMESTER " . strtoupper($semester) . ": " . $hariEfektif . " HARI";
+                    } else {
+                        echo "HARI EFEKTIF BULAN " . strtoupper($namaBulan[$bulan]) . " " . $tahun . ": " . $hariEfektif . " HARI";
+                    }
+                ?>
+            </td>
+        </tr>
+    </tbody>
                 </table>
             <?php endif; ?>
 
             <!-- ============================================== -->
             <!-- BAGIAN 2: REKAPITULASI KEPATUHAN -->
             <!-- ============================================== -->
-            <div class="section-title">2. Laporan Kepatuhan (Akumulasi Insiden / Pelanggaran)</div>
+            <div class="section-title">2. Laporan Kepatuhan</div>
             
             <div class="legenda-box">
                 <strong class="d-block mb-2">Keterangan Indikator Kolom:</strong>
@@ -608,15 +632,15 @@
                         ?>
                             <tr>
                                 <td class="col-kelas"><?= esc($ry['rombel_name']) ?></td>
-                                <td><?= number_format($ry['p_dzuhur'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_ashar'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_bakdiah'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_duha'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_tahajud'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_tilawah'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_infaq'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_shaum'], 1, ',', '.') ?>%</td>
-                                <td><?= number_format($ry['p_literasi'], 1, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_dzuhur']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_ashar']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_bakdiah']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_duha']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_tahajud']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_tilawah']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_infaq']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_shaum']), 0, ',', '.') ?>%</td>
+                                <td><?= number_format(round($ry['p_literasi']), 0, ',', '.') ?>%</td>
                             </tr>
                         <?php 
                             endforeach; 
@@ -628,15 +652,15 @@
                         <?php if (!empty($rekapYaumiyah)): ?>
                         <tr>
                             <td class="col-rata py-2">Rata-rata Sekolah</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['dzuhur'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['ashar'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['bakdiah'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['duha'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['tahajud'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['tilawah'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['infaq'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['shaum'], 1, ',', '.') ?>%</td>
-                            <td class="bg-tosca"><?= number_format($rata_yaumiyah['literasi'], 1, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['dzuhur']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['ashar']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['bakdiah']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['duha']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['tahajud']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['tilawah']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['infaq']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['shaum']), 0, ',', '.') ?>%</td>
+                            <td class="bg-tosca"><?= number_format(round($rata_yaumiyah['literasi']), 0, ',', '.') ?>%</td>
                         </tr>
                         <?php endif; ?>
                     </tbody>
@@ -664,9 +688,9 @@
                     ?>
                         <tr>
                             <td class="col-kelas"><?= esc($rq['rombel_name']) ?></td>
-                            <td class="fw-bold"><?= $rq['avg_tahsin'] > 0 ? number_format($rq['avg_tahsin'], 1, ',', '') : '-' ?></td>
-                            <td class="fw-bold"><?= $rq['avg_tahfidz'] > 0 ? number_format($rq['avg_tahfidz'], 1, ',', '') : '-' ?></td>
-                            <td class="fw-bold"><?= $rq['avg_kitabah'] > 0 ? number_format($rq['avg_kitabah'], 1, ',', '') : '-' ?></td>
+                            <td class="fw-bold"><?= $rq['avg_tahsin'] > 0 ? number_format(round($rq['avg_tahsin']), 0, ',', '.') : '-' ?></td>
+                            <td class="fw-bold"><?= $rq['avg_tahfidz'] > 0 ? number_format(round($rq['avg_tahfidz']), 0, ',', '.') : '-' ?></td>
+                            <td class="fw-bold"><?= $rq['avg_kitabah'] > 0 ? number_format(round($rq['avg_kitabah']), 0, ',', '.') : '-' ?></td>
                         </tr>
                     <?php 
                         endforeach; 
@@ -678,9 +702,9 @@
                     <?php if (!empty($rekapQuran)): ?>
                     <tr>
                         <td class="col-rata py-2">Rata-rata Sekolah</td>
-                        <td class="bg-tosca" style="font-size: 14px;"><?= number_format($rata_quran_sekolah['tahsin'], 1, ',', '') ?></td>
-                        <td class="bg-tosca" style="font-size: 14px;"><?= number_format($rata_quran_sekolah['tahfidz'], 1, ',', '') ?></td>
-                        <td class="bg-tosca" style="font-size: 14px;"><?= number_format($rata_quran_sekolah['kitabah'], 1, ',', '') ?></td>
+                        <td class="bg-tosca" style="font-size: 14px;"><?= number_format(round($rata_quran_sekolah['tahsin']), 0, ',', '.') ?></td>
+                        <td class="bg-tosca" style="font-size: 14px;"><?= number_format(round($rata_quran_sekolah['tahfidz']), 0, ',', '.') ?></td>
+                        <td class="bg-tosca" style="font-size: 14px;"><?= number_format(round($rata_quran_sekolah['kitabah']), 0, ',', '.') ?></td>
                     </tr>
                     <?php endif; ?>
                 </tbody>
@@ -690,6 +714,14 @@
             <!-- BAGIAN 7: REKAPITULASI PEMINATAN & PRAMUKA -->
             <!-- ============================================== -->
             <div class="section-title">7. Laporan Peminatan & Pramuka (Rata-rata Predikat)</div>
+            <?php
+                $bulatkanTeksNilai = function($val) {
+                    if (empty($val) || $val === '-') return '-';
+                    return preg_replace_callback('/\d+[.,]\d+/', function($m) {
+                        return (string) round((float) str_replace(',', '.', $m[0]));
+                    }, (string) $val);
+                };
+            ?>
             <table class="data-table">
                 <thead>
                     <tr>
@@ -705,8 +737,8 @@
                     ?>
                         <tr>
                             <td class="col-kelas"><?= esc($rp['rombel_name']) ?></td>
-                            <td class="fw-bold"><?= $rp['peminatan'] ?></td>
-                            <td class="fw-bold"><?= $rp['pramuka'] ?></td>
+                            <td class="fw-bold"><?= $bulatkanTeksNilai($rp['peminatan']) ?></td>
+                            <td class="fw-bold"><?= $bulatkanTeksNilai($rp['pramuka']) ?></td>
                         </tr>
                     <?php 
                         endforeach; 
@@ -735,7 +767,7 @@
                     ?>
                         <tr>
                             <td class="col-kelas" style="background-color: #f8f9fa;"><?= esc($re['nama_kelompok']) ?></td>
-                            <td class="fw-bold text-center"><?= $re['nilai'] ?></td>
+                            <td class="fw-bold text-center"><?= $bulatkanTeksNilai($re['nilai']) ?></td>
                         </tr>
                     <?php 
                         endforeach; 
@@ -747,57 +779,253 @@
             </table>
 
             <!-- ============================================== -->
-            <!-- BAGIAN 9: REKAPITULASI NILAI SUMATIF -->
+            <!-- BAGIAN 9A: REKAPITULASI NILAI SUMATIF          -->
             <!-- ============================================== -->
-            <div class="section-title">9. Laporan Rata-rata Nilai Sumatif (Per Kelas)</div>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th style="width: 140px;">Nama Kelas</th>
-                        <?php foreach ($daftarMapel as $mapel): ?>
-                            <th><?= esc($mapel['nama_mapel']) ?></th>
-                        <?php endforeach; ?>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php 
-                        if (!empty($rekapSumatif)):
-                        foreach ($rekapSumatif as $rs): 
-                    ?>
+            <div class="section-title">9A. Laporan Capaian Nilai Sumatif (KKM 70)</div>
+            
+            <?php if ($tipe_filter == 'bulan' && in_array($bulan, ['06', '12'])): ?>
+                <div class="alert alert-info text-center p-3 small">
+                    Bulan <strong><?= $namaBulan[$bulan] ?></strong> merupakan periode pelaksanaan <strong>ASAS</strong>. Rekap nilai Sumatif tersedia untuk bulan Juli–November (Ganjil) dan Januari–Mei (Genap).
+                </div>
+            <?php else: ?>
+                <table class="data-table table-sumatif">
+                    <thead>
                         <tr>
-                            <td class="col-kelas"><?= esc($rs['rombel_name']) ?></td>
-                            <?php foreach ($daftarMapel as $mapel): 
-                                $nilai = $rs['mapel_' . $mapel['id']];
-                            ?>
-                                <td class="fw-bold <?= $nilai > 0 ? '' : 'text-muted' ?>">
-                                    <?= $nilai > 0 ? number_format($nilai, 2, ',', '.') : '-' ?>
-                                </td>
+                            <th class="col-kelas-sumatif">Kelas</th>
+                            <th class="col-indikator">Indikator</th>
+                            <?php foreach ($daftarMapel as $mapel): ?>
+                                <th title="<?= esc($mapel['nama_mapel']) ?>"><?= esc($mapel['nama_singkat']) ?></th>
                             <?php endforeach; ?>
+                            <th class="col-all-mapel" style="color: #0d47a1;">All Mapel</th>
                         </tr>
-                    <?php 
-                        endforeach; 
-                        else:
-                    ?>
-                        <tr><td colspan="<?= count($daftarMapel) + 1 ?>" class="text-center py-4">Data nilai sumatif belum tersedia</td></tr>
-                    <?php endif; ?>
-
-                    <?php if (!empty($rekapSumatif) && !empty($daftarMapel)): ?>
-                    <tr>
-                        <td class="col-rata py-2">Rata-rata Sekolah</td>
-                        <?php foreach ($daftarMapel as $mapel): 
-                            $mapel_id = $mapel['id'];
-                            $avgMapel = isset($rataSumatifMapel[$mapel_id]) && $rataSumatifMapel[$mapel_id]['count'] > 0 
-                                ? ($rataSumatifMapel[$mapel_id]['total'] / $rataSumatifMapel[$mapel_id]['count']) 
-                                : 0;
+                    </thead>
+                    <tbody>
+                        <?php 
+                            if (!empty($rekapSumatif)):
+                            foreach ($rekapSumatif as $rs): 
+                                $all = $rs['all_mapel'] ?? ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
                         ?>
-                            <td class="bg-tosca" style="font-size: 14px;">
-                                <?= $avgMapel > 0 ? number_format($avgMapel, 2, ',', '.') : '-' ?>
-                            </td>
-                        <?php endforeach; ?>
-                    </tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
+                            <tr>
+                                <td rowspan="4" class="col-kelas"><?= esc($rs['rombel_name']) ?></td>
+                                <td class="text-start fw-bold" style="background-color: #f8f9fa;">Rata-rata</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $rs['mapel_' . $mapel['id']];
+                                ?>
+                                    <td class="fw-bold <?= $d['avg'] > 0 ? '' : 'text-muted' ?>">
+                                        <?= $d['avg'] > 0 ? number_format(round($d['avg']), 0, ',', '.') : '-' ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel">
+                                    <?= $all['avg'] > 0 ? number_format(round($all['avg']), 0, ',', '.') : '-' ?>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-start" style="background-color: #f8f9fa;">% Tuntas</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $rs['mapel_' . $mapel['id']];
+                                ?>
+                                    <td style="color: <?= $d['avg'] > 0 && $d['tuntas'] < 75 ? '#c62828' : '#2e7d32' ?>;">
+                                        <?= $d['avg'] > 0 ? number_format(round($d['tuntas']), 0, ',', '.') . '%' : '-' ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel" style="color: <?= $all['avg'] > 0 && $all['tuntas'] < 75 ? '#c62828' : '#2e7d32' ?>;">
+                                    <?= $all['avg'] > 0 ? number_format(round($all['tuntas']), 0, ',', '.') . '%' : '-' ?>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-start" style="background-color: #f8f9fa;">Terendah</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $rs['mapel_' . $mapel['id']];
+                                ?>
+                                    <td><?= $d['min'] > 0 ? number_format(round($d['min']), 0, ',', '.') : '-' ?></td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel"><?= $all['min'] > 0 ? number_format(round($all['min']), 0, ',', '.') : '-' ?></td>
+                            </tr>
+                            <tr style="border-bottom: 2px solid #1976d2;">
+                                <td class="text-start" style="background-color: #f8f9fa;">Tertinggi</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $rs['mapel_' . $mapel['id']];
+                                ?>
+                                    <td><?= $d['max'] > 0 ? number_format(round($d['max']), 0, ',', '.') : '-' ?></td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel"><?= $all['max'] > 0 ? number_format(round($all['max']), 0, ',', '.') : '-' ?></td>
+                            </tr>
+                        <?php 
+                            endforeach; 
+                            else:
+                        ?>
+                            <tr><td colspan="<?= count($daftarMapel) + 3 ?>" class="text-center py-4">Data nilai sumatif belum tersedia</td></tr>
+                        <?php endif; ?>
+
+                        <?php if (!empty($rekapSumatif) && !empty($daftarMapel)): 
+                            $allSek = $statAllMapelSekolah ?? ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
+                        ?>
+                        <tr>
+                            <td rowspan="4" class="col-rata text-center" style="text-align: center !important;">Rekap Sekolah</td>
+                            <td class="bg-tosca text-start">Rata-rata</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $mapel_id = $mapel['id'];
+                                $avgMapel = isset($rataSumatifMapel[$mapel_id]) && $rataSumatifMapel[$mapel_id]['count'] > 0 
+                                    ? ($rataSumatifMapel[$mapel_id]['total'] / $rataSumatifMapel[$mapel_id]['count']) 
+                                    : 0;
+                            ?>
+                                <td class="bg-tosca"><?= $avgMapel > 0 ? number_format(round($avgMapel), 0, ',', '.') : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['avg'] > 0 ? number_format(round($allSek['avg']), 0, ',', '.') : '-' ?></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-tosca text-start">% Tuntas</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $stat = $statSumatifMapel[$mapel['id']] ?? ['persen_tuntas' => 0, 'max' => 0];
+                            ?>
+                                <td class="bg-tosca"><?= $stat['max'] > 0 ? number_format(round($stat['persen_tuntas']), 0, ',', '.') . '%' : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['max'] > 0 ? number_format(round($allSek['tuntas']), 0, ',', '.') . '%' : '-' ?></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-tosca text-start">Terendah</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $stat = $statSumatifMapel[$mapel['id']] ?? ['min' => 0];
+                            ?>
+                                <td class="bg-tosca"><?= $stat['min'] > 0 ? number_format(round($stat['min']), 0, ',', '.') : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['min'] > 0 ? number_format(round($allSek['min']), 0, ',', '.') : '-' ?></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-tosca text-start">Tertinggi</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $stat = $statSumatifMapel[$mapel['id']] ?? ['max' => 0];
+                            ?>
+                                <td class="bg-tosca"><?= $stat['max'] > 0 ? number_format(round($stat['max']), 0, ',', '.') : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['max'] > 0 ? number_format(round($allSek['max']), 0, ',', '.') : '-' ?></td>
+                        </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
+
+            <!-- ============================================== -->
+            <!-- BAGIAN 9B: REKAPITULASI NILAI ASAS             -->
+            <!-- ============================================== -->
+            <?php if (!empty($tampilkanAsas)): ?>
+                <div class="section-title">9B. Laporan Capaian Nilai ASAS - Asesmen Sumatif Akhir Semester (KKM 70)</div>
+                <table class="data-table table-sumatif">
+                    <thead>
+                        <tr>
+                            <th class="col-kelas-sumatif">Kelas</th>
+                            <th class="col-indikator">Indikator</th>
+                            <?php foreach ($daftarMapel as $mapel): ?>
+                                <th title="<?= esc($mapel['nama_mapel']) ?>"><?= esc($mapel['nama_singkat']) ?></th>
+                            <?php endforeach; ?>
+                            <th class="col-all-mapel" style="color: #0d47a1;">All Mapel</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php 
+                            if (!empty($rekapAsas)):
+                            foreach ($rekapAsas as $ra): 
+                                $all = $ra['all_mapel'] ?? ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
+                        ?>
+                            <tr>
+                                <td rowspan="4" class="col-kelas"><?= esc($ra['rombel_name']) ?></td>
+                                <td class="text-start fw-bold" style="background-color: #f8f9fa;">Rata-rata</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $ra['mapel_' . $mapel['id']];
+                                ?>
+                                    <td class="fw-bold <?= $d['avg'] > 0 ? '' : 'text-muted' ?>">
+                                        <?= $d['avg'] > 0 ? number_format(round($d['avg']), 0, ',', '.') : '-' ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel">
+                                    <?= $all['avg'] > 0 ? number_format(round($all['avg']), 0, ',', '.') : '-' ?>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-start" style="background-color: #f8f9fa;">% Tuntas</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $ra['mapel_' . $mapel['id']];
+                                ?>
+                                    <td style="color: <?= $d['avg'] > 0 && $d['tuntas'] < 75 ? '#c62828' : '#2e7d32' ?>;">
+                                        <?= $d['avg'] > 0 ? number_format(round($d['tuntas']), 0, ',', '.') . '%' : '-' ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel" style="color: <?= $all['avg'] > 0 && $all['tuntas'] < 75 ? '#c62828' : '#2e7d32' ?>;">
+                                    <?= $all['avg'] > 0 ? number_format(round($all['tuntas']), 0, ',', '.') . '%' : '-' ?>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-start" style="background-color: #f8f9fa;">Terendah</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $ra['mapel_' . $mapel['id']];
+                                ?>
+                                    <td><?= $d['min'] > 0 ? number_format(round($d['min']), 0, ',', '.') : '-' ?></td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel"><?= $all['min'] > 0 ? number_format(round($all['min']), 0, ',', '.') : '-' ?></td>
+                            </tr>
+                            <tr style="border-bottom: 2px solid #1976d2;">
+                                <td class="text-start" style="background-color: #f8f9fa;">Tertinggi</td>
+                                <?php foreach ($daftarMapel as $mapel): 
+                                    $d = $ra['mapel_' . $mapel['id']];
+                                ?>
+                                    <td><?= $d['max'] > 0 ? number_format(round($d['max']), 0, ',', '.') : '-' ?></td>
+                                <?php endforeach; ?>
+                                <td class="col-all-mapel"><?= $all['max'] > 0 ? number_format(round($all['max']), 0, ',', '.') : '-' ?></td>
+                            </tr>
+                        <?php 
+                            endforeach; 
+                            else:
+                        ?>
+                            <tr><td colspan="<?= count($daftarMapel) + 3 ?>" class="text-center py-4">Data nilai ASAS belum tersedia</td></tr>
+                        <?php endif; ?>
+
+                        <?php if (!empty($rekapAsas) && !empty($daftarMapel)): 
+                            $allSek = $statAllAsasSekolah ?? ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
+                        ?>
+                        <tr>
+                            <td rowspan="4" class="col-rata text-center" style="text-align: center !important;">Rekap Sekolah</td>
+                            <td class="bg-tosca text-start">Rata-rata</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $mapel_id = $mapel['id'];
+                                $avgMapel = isset($rataAsasMapel[$mapel_id]) && $rataAsasMapel[$mapel_id]['count'] > 0 
+                                    ? ($rataAsasMapel[$mapel_id]['total'] / $rataAsasMapel[$mapel_id]['count']) 
+                                    : 0;
+                            ?>
+                                <td class="bg-tosca"><?= $avgMapel > 0 ? number_format(round($avgMapel), 0, ',', '.') : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['avg'] > 0 ? number_format(round($allSek['avg']), 0, ',', '.') : '-' ?></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-tosca text-start">% Tuntas</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $stat = $statAsasMapel[$mapel['id']] ?? ['persen_tuntas' => 0, 'max' => 0];
+                            ?>
+                                <td class="bg-tosca"><?= $stat['max'] > 0 ? number_format(round($stat['persen_tuntas']), 0, ',', '.') . '%' : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['max'] > 0 ? number_format(round($allSek['tuntas']), 0, ',', '.') . '%' : '-' ?></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-tosca text-start">Terendah</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $stat = $statAsasMapel[$mapel['id']] ?? ['min' => 0];
+                            ?>
+                                <td class="bg-tosca"><?= $stat['min'] > 0 ? number_format(round($stat['min']), 0, ',', '.') : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['min'] > 0 ? number_format(round($allSek['min']), 0, ',', '.') : '-' ?></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-tosca text-start">Tertinggi</td>
+                            <?php foreach ($daftarMapel as $mapel): 
+                                $stat = $statAsasMapel[$mapel['id']] ?? ['max' => 0];
+                            ?>
+                                <td class="bg-tosca"><?= $stat['max'] > 0 ? number_format(round($stat['max']), 0, ',', '.') : '-' ?></td>
+                            <?php endforeach; ?>
+                            <td class="bg-tosca" style="border-left: 2px solid #1976d2 !important;"><?= $allSek['max'] > 0 ? number_format(round($allSek['max']), 0, ',', '.') : '-' ?></td>
+                        </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
 
             <!-- ============================================== -->
             <!-- BAGIAN 10: REKAPITULASI ANEKDOT -->
