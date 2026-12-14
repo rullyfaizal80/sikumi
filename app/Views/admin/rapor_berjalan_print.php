@@ -50,7 +50,7 @@
             background-repeat: no-repeat;
             background-position: center;
             background-size: contain;
-            opacity: 0.1; /* <--- Atur Transparansi di sini (misal 0.05 untuk lebih tipis) */
+            opacity: 0.1;
             z-index: 0;
             pointer-events: none;
         }
@@ -87,7 +87,7 @@
                 height: 297mm !important; 
                 max-height: 297mm !important;
                 margin: 0 !important; 
-                padding: 10mm 12mm !important; /* Ruang lebih lega untuk printer */
+                padding: 10mm 12mm !important;
                 box-shadow: none !important; 
                 border-top: 8px solid #1976d2 !important; 
                 border-radius: 0 !important; 
@@ -99,15 +99,12 @@
                 overflow: hidden !important; 
             }
             
-            /* KUNCI WATERMARK KE TITIK TENGAH A4 FISIK */
-            /* Memastikan logo tidak turun meskipun tabel sedikit memaksa melar */
             .a4-paper::before {
-                top: 148.5mm !important; /* 148.5mm adalah angka mati setengah tinggi A4 */
-                left: 105mm !important;  /* 105mm adalah angka mati setengah lebar A4 */
+                top: 148.5mm !important;
+                left: 105mm !important;
                 transform: translate(-50%, -50%) !important;
             }
 
-            /* PADATKAN KONTEN AGAR MUAT 1 HALAMAN TANPA MERUSAK LAYOUT */
             table.data-table { font-size: 9.5px !important; margin-bottom: 6px !important; }
             table.data-table th, table.data-table td { padding: 4px 4px !important; }
             
@@ -129,16 +126,13 @@
         * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 
         /* TAMPILAN KONTEN DEFAULT (LAYAR) */
-       /* UPDATE CSS UNTUK COVER */
         .cover-wrapper { 
             display: flex; 
             flex-direction: column; 
             align-items: center; 
-            /* KUNCI KESEIMBANGAN: Jarak kosong dibagi merata ke tengah */
             justify-content: space-between; 
             height: 100%; 
             text-align: center; 
-            /* Beri bantalan agar konten tidak menempel ke garis tepi kertas */
             padding: 30px 0 20px 0; 
         }
         .cover-title { font-family: 'Merriweather', serif; font-size: 26px; color: #15202b; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin-top: 15px; }
@@ -151,8 +145,8 @@
             border-top: 1px solid #ddd; 
             border-bottom: 1px solid #ddd; 
             padding: 18px; 
-            width: 100%; /* Diubah menjadi 100% agar pas dengan lebar cover-bottom */
-            margin: 0 auto 55px auto; /* Angka 55px menentukan jarak/gap ke teks footer di bawahnya */
+            width: 100%;
+            margin: 0 auto 55px auto;
             border-radius: 6px; 
         }
         .cover-student-box h3 { margin: 0 0 8px 0; font-family: 'Merriweather', serif; color: #15202b; font-size: 20px; text-transform: uppercase; }
@@ -244,8 +238,7 @@
                     <img src="<?= base_url('assets/img/logo_kaldik2.png') ?>" alt="Logo Sekolah" onerror="this.style.display='none'">
                 </div>
 
-                <!-- KELOMPOK 3: BAWAH (Didorong ke dasar kertas) -->
-                <!-- Gunakan display: flex dan gap untuk jarak pasti yang anti-gagal -->
+                <!-- KELOMPOK 3: BAWAH -->
                 <div class="cover-bottom" style="width: 75%; margin-bottom: 40px; display: flex; flex-direction: column; gap: 70px;">
                     
                     <!-- Kotak Identitas Siswa -->
@@ -286,7 +279,7 @@
             </div>
 
             <!-- A. PERKEMBANGAN AKADEMIK -->
-            <div class="section-title" style="margin-top: 25px;">A. Perkembangan Akademik (Nilai Sumatif)</div>
+            <div class="section-title" style="margin-top: 20px;">A. Perkembangan Akademik (Nilai Sumatif)</div>
             <table class="data-table">
                 <thead>
                     <tr>
@@ -313,7 +306,7 @@
             </table>
 
             <!-- B. PERKEMBANGAN AL-QUR'AN -->
-            <div class="section-title" style="margin-top: 25px;">B. Perkembangan Al-Qur'an</div>
+            <div class="section-title" style="margin-top: 20px;">B. Perkembangan Al-Qur'an</div>
             <table class="data-table">
                 <thead> 
                     <tr> 
@@ -345,39 +338,84 @@
             </table>
 
             <!-- C. KEHADIRAN (ABSENSI) -->
-            <div class="section-title" style="margin-top: 25px;">C. Rekapitulasi Kehadiran</div>
-            <table class="data-table">
+            <div class="section-title" style="margin-top: 20px;">C. Rekapitulasi Kehadiran</div>
+            <table class="data-table" style="font-size: 9px;">
                 <thead>
                     <tr>
-                        <th width="32%">Keterangan</th>
-                        <?php foreach ($semuaBulan as $b): ?><th width="9%"><?= $namaBulanIndo[$b] ?></th><?php endforeach; ?>
-                        <th width="14%">Total</th>
+                        <th rowspan="2" width="26%">Keterangan</th>
+                        <?php foreach ($semuaBulan as $b): ?>
+                            <th colspan="2" width="10%"><?= $namaBulanIndo[$b] ?></th>
+                        <?php endforeach; ?>
+                        <th colspan="2" width="14%">Total</th>
+                    </tr>
+                    <tr>
+                        <?php foreach ($semuaBulan as $b): ?>
+                            <th style="padding: 2px; font-size: 8px;">%</th>
+                            <th style="padding: 2px; font-size: 8px; background-color: #dfeef9 !important;">Jml</th>
+                        <?php endforeach; ?>
+                        <th style="padding: 2px; font-size: 8px;">%</th>
+                        <th style="padding: 2px; font-size: 8px; background-color: #dfeef9 !important;">Jml</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php
-                        $labelAbsen = ['H' => 'Hadir', 'S' => 'Sakit', 'I' => 'Izin', 'A' => 'Alpa (Tanpa Keterangan)', 'T' => 'Frekuensi Keterlambatan', 'M' => 'Akumulasi Menit Terlambat'];
+                        $labelAbsen = [
+                            'H' => 'Hadir',
+                            'S' => 'Sakit',
+                            'I' => 'Izin',
+                            'A' => 'Alpa (Tanpa Keterangan)',
+                            'T' => 'Frekuensi Keterlambatan',
+                            'M' => 'Akumulasi Menit Terlambat'
+                        ];
                         foreach ($labelAbsen as $kode => $label):
                     ?>
                     <tr>
-                        <td class="col-aspek"><?= $label ?></td>
-                        <?php foreach ($semuaBulan as $b): ?>
-                            <td class="col-angka">
+                        <td class="col-aspek" style="font-size: 9.5px;"><?= $label ?></td>
+
+                        <?php if ($kode === 'M'): ?>
+                            <!-- Khusus Menit Terlambat gabungkan 2 kolom karena bukan persentase -->
+                            <?php foreach ($semuaBulan as $b): ?>
+                                <td colspan="2" class="col-angka" style="padding: 3px 2px;">
+                                    <?php 
+                                        if (!in_array($b, $bulanAktif)) echo ''; 
+                                        else {
+                                            $val = $matrixAbsen['M'][$b] ?? '-';
+                                            echo ($val === '-' || $val === '' || $val === null) ? '0 mnt' : esc($val);
+                                        }
+                                    ?>
+                                </td>
+                            <?php endforeach; ?>
+                            <td colspan="2" class="col-rata" style="padding: 3px 2px;">
                                 <?php 
-                                    if (!in_array($b, $bulanAktif)) echo ''; 
-                                    else {
-                                        $val = $matrixAbsen[$kode][$b] ?? '-';
-                                        echo ($kode === 'M' && ($val === '-' || $val === '' || $val === null)) ? '0' : esc($val);
-                                    }
+                                    $valTotal = $totalAbsen['M'] ?? '-';
+                                    echo ($valTotal === '-' || $valTotal === '' || $valTotal === null) ? '0 mnt' : esc($valTotal);
                                 ?>
                             </td>
-                        <?php endforeach; ?>
-                        <td class="col-rata">
+                        <?php else: ?>
+                            <!-- Kolom Persentase & Jumlah per Bulan -->
+                            <?php foreach ($semuaBulan as $b): ?>
+                                <?php if (!in_array($b, $bulanAktif)): ?>
+                                    <td class="col-angka" style="padding: 3px 2px;"></td>
+                                    <td class="col-angka" style="padding: 3px 2px; background-color: #fafafa;"></td>
+                                <?php else: 
+                                    $cell   = $matrixAbsen[$kode][$b] ?? ['persen' => '-', 'jumlah' => '-'];
+                                    $persen = is_array($cell) ? ($cell['persen'] ?? '-') : $cell;
+                                    $jumlah = is_array($cell) ? ($cell['jumlah'] ?? '-') : '-';
+                                ?>
+                                    <td class="col-angka" style="padding: 3px 2px;"><?= esc($persen) ?></td>
+                                    <td class="col-angka" style="padding: 3px 2px; background-color: #fafafa; font-weight: 600;"><?= esc($jumlah) ?></td>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+
+                            <!-- Kolom Total Persentase & Total Jumlah -->
                             <?php 
-                                $valTotal = $totalAbsen[$kode] ?? '-';
-                                echo ($kode === 'M' && ($valTotal === '-' || $valTotal === '' || $valTotal === null)) ? '0' : esc($valTotal);
+                                $totCell   = $totalAbsen[$kode] ?? ['persen' => '-', 'jumlah' => '-'];
+                                $totPersen = is_array($totCell) ? ($totCell['persen'] ?? '-') : $totCell;
+                                $totJumlah = is_array($totCell) ? ($totCell['jumlah'] ?? '-') : '-';
                             ?>
-                        </td>
+                            <td class="col-rata" style="padding: 3px 2px;"><?= esc($totPersen) ?></td>
+                            <td class="col-rata" style="padding: 3px 2px; background-color: #d9ecfc !important;"><?= esc($totJumlah) ?></td>
+                        <?php endif; ?>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -483,10 +521,10 @@
             </table>
             <div style="font-size: 10px; color: #444; margin-top: 15px;">
                 <strong>Keterangan Penilaian Karakter:</strong><br>
-        A = Tidak pernah melanggar ketentuan<br>
-        B = 1 - 2 kali melanggar ketentuan<br>
-        C = 3 - 4 kali melanggar ketentuan<br>
-        D = > 4 kali melanggar ketentuan
+                A = Tidak pernah melanggar ketentuan<br>
+                B = 1 - 2 kali melanggar ketentuan<br>
+                C = 3 - 4 kali melanggar ketentuan<br>
+                D = > 4 kali melanggar ketentuan
             </div>
         </div>
 
@@ -520,10 +558,10 @@
             </table>
              <div style="font-size: 10px; color: #444; margin-top: 15px;">
                 <strong>Keterangan Predikat Nilai:</strong><br>
-            A = Sangat Baik (90 - 100)<br>
-            B = Baik (80 - 89)<br>
-            C = Cukup (70 - 79)<br>
-            D = Kurang (&lt; 69)
+                A = Sangat Baik (90 - 100)<br>
+                B = Baik (80 - 89)<br>
+                C = Cukup (70 - 79)<br>
+                D = Kurang (&lt; 69)
             </div>
         
             <!-- H. ANEKDOT & PRESTASI -->
@@ -602,7 +640,7 @@
                     <?php endif; ?>
                 </tbody>
             </table>
-        <div style="font-size: 10px; color: #444;">
+            <div style="font-size: 10px; color: #444;">
                 * Nilai yang ditampilkan adalah persentase capaian (%) dari target berdasarkan jumlah hari efektif sekolah per bulan.
             </div>
             
@@ -645,12 +683,8 @@
         const isAutoDownload = urlParams.get('auto_download') === '1';
 
         if (isAutoDownload) {
-            // Sembunyikan panel tombol cetak agar tidak ikut ter-render
             document.querySelector('.print-actions-wrapper').style.display = 'none';
-            
-            // Eksekusi otomatis ketika semua elemen (termasuk gambar & watermark) selesai dimuat
             window.onload = function() {
-                // Beri jeda 800ms memastikan html2canvas siap merender font dan logo
                 setTimeout(() => { 
                     unduhPDF(true); 
                 }, 800); 
@@ -675,16 +709,11 @@
             }
 
             const namaSiswa = "<?= esc(str_replace(' ', '_', $dataSiswa['name'] ?? 'Siswa')) ?>";
-            // KODE JALAN TENGAH (TAJAM & UKURAN KECIL)
             const opt = {
                 margin:       0, 
                 filename:     'Rapor_Perkembangan_' + namaSiswa + '.pdf',
-                
-                // 1. KEMBALI KE JPEG: Agar gambar dikompresi dan ukuran file kembali kecil (kisaran 2-5 MB)
                 image:        { type: 'jpeg', quality: 0.98 }, 
-                
                 html2canvas:  { 
-                    // 2. SKALA 3: Lebih tajam dari bawaan (2), tapi file jauh lebih ringan dibanding skala 4
                     scale: 3, 
                     useCORS: true,
                     scrollY: 0
@@ -697,10 +726,8 @@
                 elemen.classList.remove('mode-download');
                 
                 if (isAuto) {
-                    // Jika otomatis, beri tahu halaman Index bahwa proses selesai!
                     window.parent.postMessage('pdf_done', '*');
                 } else if (btn) {
-                    // Jika diklik manual dari halaman print
                     btn.innerHTML = teksAsli;
                     btn.disabled = false;
                 }

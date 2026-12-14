@@ -144,9 +144,10 @@ class AdminRaporBerjalanController extends BaseController
 
         $matrixAbsen = ['H' => [], 'S' => [], 'I' => [], 'A' => [], 'T' => [], 'M' => []];
         foreach ($bulanAktif as $b) {
-            foreach (['H', 'S', 'I', 'A', 'T', 'M'] as $kode) {
-                $matrixAbsen[$kode][$b] = '-';
+            foreach (['H', 'S', 'I', 'A', 'T'] as $kode) {
+                $matrixAbsen[$kode][$b] = ['persen' => '-', 'jumlah' => '-'];
             }
+            $matrixAbsen['M'][$b] = '-';
         }
 
         $totalMentah = ['H' => 0, 'S' => 0, 'I' => 0, 'A' => 0, 'T' => 0, 'M' => 0, 'HariEfektif' => 0];
@@ -157,11 +158,26 @@ class AdminRaporBerjalanController extends BaseController
             $ar = $mapAbsenRaw[$b] ?? ['total_h' => 0, 'total_s' => 0, 'total_i' => 0, 'total_a' => 0, 'total_t' => 0, 'total_menit' => 0];
 
             if ($hariEfektif > 0) {
-                $matrixAbsen['H'][$b] = min(100, round(($ar['total_h'] / $hariEfektif) * 100)) . '%';
-                $matrixAbsen['S'][$b] = min(100, round(($ar['total_s'] / $hariEfektif) * 100)) . '%';
-                $matrixAbsen['I'][$b] = min(100, round(($ar['total_i'] / $hariEfektif) * 100)) . '%';
-                $matrixAbsen['A'][$b] = min(100, round(($ar['total_a'] / $hariEfektif) * 100)) . '%';
-                $matrixAbsen['T'][$b] = min(100, round(($ar['total_t'] / $hariEfektif) * 100)) . '%';
+                $matrixAbsen['H'][$b] = [
+                    'persen' => min(100, round(($ar['total_h'] / $hariEfektif) * 100)) . '%',
+                    'jumlah' => (int)$ar['total_h']
+                ];
+                $matrixAbsen['S'][$b] = [
+                    'persen' => min(100, round(($ar['total_s'] / $hariEfektif) * 100)) . '%',
+                    'jumlah' => (int)$ar['total_s']
+                ];
+                $matrixAbsen['I'][$b] = [
+                    'persen' => min(100, round(($ar['total_i'] / $hariEfektif) * 100)) . '%',
+                    'jumlah' => (int)$ar['total_i']
+                ];
+                $matrixAbsen['A'][$b] = [
+                    'persen' => min(100, round(($ar['total_a'] / $hariEfektif) * 100)) . '%',
+                    'jumlah' => (int)$ar['total_a']
+                ];
+                $matrixAbsen['T'][$b] = [
+                    'persen' => min(100, round(($ar['total_t'] / $hariEfektif) * 100)) . '%',
+                    'jumlah' => (int)$ar['total_t']
+                ];
             }
             if ($ar['total_menit'] > 0) {
                 $matrixAbsen['M'][$b] = $ar['total_menit'] . ' mnt';
@@ -175,14 +191,37 @@ class AdminRaporBerjalanController extends BaseController
             $totalMentah['M'] += $ar['total_menit'];
         }
 
-        $totalAbsen = ['H' => '-', 'S' => '-', 'I' => '-', 'A' => '-', 'T' => '-', 'M' => '-'];
+        $totalAbsen = [
+            'H' => ['persen' => '-', 'jumlah' => '-'],
+            'S' => ['persen' => '-', 'jumlah' => '-'],
+            'I' => ['persen' => '-', 'jumlah' => '-'],
+            'A' => ['persen' => '-', 'jumlah' => '-'],
+            'T' => ['persen' => '-', 'jumlah' => '-'],
+            'M' => '-'
+        ];
+
         if ($totalMentah['HariEfektif'] > 0) {
             $totalHari = $totalMentah['HariEfektif'];
-            $totalAbsen['H'] = min(100, round(($totalMentah['H'] / $totalHari) * 100)) . '%';
-            $totalAbsen['S'] = min(100, round(($totalMentah['S'] / $totalHari) * 100)) . '%';
-            $totalAbsen['I'] = min(100, round(($totalMentah['I'] / $totalHari) * 100)) . '%';
-            $totalAbsen['A'] = min(100, round(($totalMentah['A'] / $totalHari) * 100)) . '%';
-            $totalAbsen['T'] = min(100, round(($totalMentah['T'] / $totalHari) * 100)) . '%';
+            $totalAbsen['H'] = [
+                'persen' => min(100, round(($totalMentah['H'] / $totalHari) * 100)) . '%',
+                'jumlah' => $totalMentah['H']
+            ];
+            $totalAbsen['S'] = [
+                'persen' => min(100, round(($totalMentah['S'] / $totalHari) * 100)) . '%',
+                'jumlah' => $totalMentah['S']
+            ];
+            $totalAbsen['I'] = [
+                'persen' => min(100, round(($totalMentah['I'] / $totalHari) * 100)) . '%',
+                'jumlah' => $totalMentah['I']
+            ];
+            $totalAbsen['A'] = [
+                'persen' => min(100, round(($totalMentah['A'] / $totalHari) * 100)) . '%',
+                'jumlah' => $totalMentah['A']
+            ];
+            $totalAbsen['T'] = [
+                'persen' => min(100, round(($totalMentah['T'] / $totalHari) * 100)) . '%',
+                'jumlah' => $totalMentah['T']
+            ];
         }
         if ($totalMentah['M'] > 0) {
             $totalAbsen['M'] = $totalMentah['M'] . ' mnt';

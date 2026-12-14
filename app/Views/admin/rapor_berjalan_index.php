@@ -263,54 +263,102 @@
         </table>
 
         <!-- C. KEHADIRAN (ABSENSI) -->
-        <div class="section-title">C. Rekapitulasi Kehadiran</div>
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th class="col-aspek">Keterangan</th>
-                    <?php foreach ($semuaBulan as $b): ?>
-                        <th class="col-angka"><?= $namaBulanIndo[$b] ?></th>
+            <div class="section-title" style="margin-top: 25px;">C. Rekapitulasi Kehadiran</div>
+            <?php
+                $listBulanAbsen = isset($semuaBulan)
+                    ? $semuaBulan
+                    : ((strtolower($semester) === 'ganjil') ? ['07', '08', '09', '10', '11', '12'] : ['01', '02', '03', '04', '05', '06']);
+            ?>
+            <table class="data-table" style="table-layout: fixed; width: 100%;">
+                <colgroup>
+                    <col style="width: 23%;">
+                    <?php foreach ($listBulanAbsen as $b): ?>
+                        <col style="width: 6%;">
+                        <col style="width: 5%;">
                     <?php endforeach; ?>
-                    <th class="col-rata">Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php
-                    $labelAbsen = ['H' => 'Hadir', 'S' => 'Sakit', 'I' => 'Izin', 'A' => 'Alpa (Tanpa Keterangan)', 'T' => 'Frekuensi Keterlambatan', 'M' => 'Akumulasi Menit Terlambat'];
-                    foreach ($labelAbsen as $kode => $label):
-                ?>
-                <tr>
-                    <td class="col-aspek" style="font-weight: 600;"><?= $label ?></td>
-                    <?php foreach ($semuaBulan as $b): ?>
-                        <td class="col-angka">
-                            <?php 
-                                if (!in_array($b, $bulanAktif)) {
-                                    echo '';
-                                } else {
-                                    $val = $matrixAbsen[$kode][$b] ?? '-';
-                                    if ($kode === 'M' && ($val === '-' || $val === '' || $val === null)) {
-                                        echo '0';
-                                    } else {
-                                        echo esc($val);
-                                    }
-                                }
+                    <col style="width: 6%;">
+                    <col style="width: 5%;">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th rowspan="2">Keterangan</th>
+                        <?php foreach ($listBulanAbsen as $b): ?>
+                            <th colspan="2"><?= esc(substr($namaBulanIndo[$b] ?? $b, 0, 3)) ?></th>
+                        <?php endforeach; ?>
+                        <th colspan="2">Total</th>
+                    </tr>
+                    <tr>
+                        <?php foreach ($listBulanAbsen as $b): ?>
+                            <th style="font-size: 11px; padding: 3px 1px;">%</th>
+                            <th style="font-size: 11px; padding: 3px 1px; background-color: #dfeef9;">Jml</th>
+                        <?php endforeach; ?>
+                        <th style="font-size: 11px; padding: 3px 1px;">%</th>
+                        <th style="font-size: 11px; padding: 3px 1px; background-color: #dfeef9;">Jml</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                        $labelAbsen = [
+                            'H' => 'Hadir',
+                            'S' => 'Sakit',
+                            'I' => 'Izin',
+                            'A' => 'Alpa (Tanpa Keterangan)',
+                            'T' => 'Frekuensi Keterlambatan',
+                            'M' => 'Akumulasi Menit Terlambat'
+                        ];
+                        foreach ($labelAbsen as $kode => $label):
+                    ?>
+                    <tr>
+                        <td class="col-aspek"><?= $label ?></td>
+
+                        <?php if ($kode === 'M'): ?>
+                            <?php foreach ($listBulanAbsen as $b): ?>
+                                <td colspan="2" class="col-angka" style="padding: 6px 2px; white-space: nowrap;">
+                                    <?php
+                                        if (!in_array($b, $bulanAktif)) {
+                                            echo '';
+                                        } else {
+                                            $val = $matrixAbsen['M'][$b] ?? '-';
+                                            if (is_array($val)) $val = $val['jumlah'] ?? '-';
+                                            echo ($val === '-' || $val === '' || $val === null) ? '0 mnt' : esc($val);
+                                        }
+                                    ?>
+                                </td>
+                            <?php endforeach; ?>
+                            <td colspan="2" class="col-rata" style="padding: 6px 2px; white-space: nowrap;">
+                                <?php
+                                    $valTotal = $totalAbsen['M'] ?? '-';
+                                    if (is_array($valTotal)) $valTotal = $valTotal['jumlah'] ?? '-';
+                                    echo ($valTotal === '-' || $valTotal === '' || $valTotal === null) ? '0 mnt' : esc($valTotal);
+                                ?>
+                            </td>
+                        <?php else: ?>
+                            <?php foreach ($listBulanAbsen as $b): ?>
+                                <?php if (!in_array($b, $bulanAktif)): ?>
+                                    <td class="col-angka" style="padding: 6px 1px;"></td>
+                                    <td class="col-angka" style="padding: 6px 1px; background-color: #fafafa;"></td>
+                                <?php else:
+                                    $cell   = $matrixAbsen[$kode][$b] ?? ['persen' => '-', 'jumlah' => '-'];
+                                    $persen = is_array($cell) ? ($cell['persen'] ?? '-') : $cell;
+                                    $jumlah = is_array($cell) ? ($cell['jumlah'] ?? '-') : '-';
+                                ?>
+                                    <td class="col-angka" style="padding: 6px 1px; white-space: nowrap;"><?= esc($persen) ?></td>
+                                    <td class="col-angka" style="padding: 6px 1px; background-color: #fafafa; font-weight: 600; white-space: nowrap;"><?= esc($jumlah) ?></td>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+
+                            <?php
+                                $totCell   = $totalAbsen[$kode] ?? ['persen' => '-', 'jumlah' => '-'];
+                                $totPersen = is_array($totCell) ? ($totCell['persen'] ?? '-') : $totCell;
+                                $totJumlah = is_array($totCell) ? ($totCell['jumlah'] ?? '-') : '-';
                             ?>
-                        </td>
+                            <td class="col-rata" style="padding: 6px 1px; white-space: nowrap;"><?= esc($totPersen) ?></td>
+                            <td class="col-rata" style="padding: 6px 1px; background-color: #d9ecfc; white-space: nowrap;"><?= esc($totJumlah) ?></td>
+                        <?php endif; ?>
+                    </tr>
                     <?php endforeach; ?>
-                    <td class="col-rata">
-                        <?php 
-                            $valTotal = $totalAbsen[$kode] ?? '-';
-                            if ($kode === 'M' && ($valTotal === '-' || $valTotal === '' || $valTotal === null)) {
-                                echo '0';
-                            } else {
-                                echo esc($valTotal);
-                            }
-                        ?>
-                    </td>
-                </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
+                </tbody>
+            </table>
 
         <!-- D. SIKAP & KEPATUHAN -->
         <div class="section-title">D. Catatan Kepatuhan (Jumlah Kejadian/Pelanggaran)</div>
