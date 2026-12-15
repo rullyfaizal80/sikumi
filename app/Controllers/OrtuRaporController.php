@@ -64,7 +64,10 @@ class OrtuRaporController extends BaseController
         if ($isLaporanLampau) {
             $bulanAktif = $arrayBulanSemester;
         } else {
-            if ($hariSekarang >= 6) {
+            // Khusus bulan ke-6 (Juni) atau ke-12 (Desember), tampil mulai tanggal 15
+            if (($bulanSekarang == 6 || $bulanSekarang == 12) && $hariSekarang >= 15) {
+                $batasBulan = $bulanSekarang;
+            } elseif ($hariSekarang >= 6) {
                 $batasBulan = $bulanSekarang - 1;
             } else {
                 $batasBulan = $bulanSekarang - 2;
@@ -150,11 +153,12 @@ class OrtuRaporController extends BaseController
         }
         if ($totalMentah['M'] > 0) { $totalAbsen['M'] = $totalMentah['M'] . ' mnt'; }
 
-        // D. TARIK DATA KEPATUHAN & KARAKTER
+       // D. TARIK DATA KEPATUHAN & KARAKTER
         $currentYear  = (int)date('Y');
         $currentMonth = (int)date('m');
+        $currentDay   = (int)date('d');
         $namaBulanLokal = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni','07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
-
+        
         $kepatuhanRaw = $db->table('kepatuhan')
             ->select('LPAD(MONTH(tanggal), 2, "0") as bulan, SUM(seragam) as seragam, SUM(atribut) as atribut, SUM(bersih_diri) as bersih_diri, SUM(terlambat) as terlambat, SUM(aturan_kelas) as aturan_kelas, SUM(masjid) as masjid, GROUP_CONCAT(NULLIF(keterangan, "") SEPARATOR " | ") as gabungan_keterangan')
             ->where('student_id', $student_id)
@@ -169,7 +173,9 @@ class OrtuRaporController extends BaseController
         foreach ($kepatuhanKolom as $kolom) {
             $kepatuhan['totals'][$kolom] = 0;
             foreach ($bulanAktif as $b) {
-                $isBerjalan = ($tahun < $currentYear) || ($tahun == $currentYear && (int)$b < $currentMonth);
+                $isBerjalan = ($tahun < $currentYear)
+                   || ($tahun == $currentYear && (int)$b < $currentMonth)
+                   || ($tahun == $currentYear && (int)$b == $currentMonth && in_array($currentMonth, [6, 12]) && $currentDay >= 15);
                 $kepatuhan['matrix'][$kolom][$b] = $isBerjalan ? 0 : '-';
             }
         }
@@ -201,7 +207,7 @@ class OrtuRaporController extends BaseController
         }
         $keteranganPelanggaran = count($rincianSemester) > 0 ? implode('<br>', $rincianSemester) : '-';
 
-        $buildMatrix = function($tabel, $kolomArray) use ($db, $student_id, $bulanAktif, $tahun, $currentYear, $currentMonth, $namaBulanLokal) {
+        $buildMatrix = function($tabel, $kolomArray) use ($db, $student_id, $bulanAktif, $tahun, $currentYear, $currentMonth, $currentDay, $namaBulanLokal) {
             $select = "LPAD(MONTH(tanggal), 2, '0') as bulan";
             foreach ($kolomArray as $kolom) { $select .= ", SUM($kolom) as $kolom"; }
             $select .= ", GROUP_CONCAT(NULLIF(keterangan, '') SEPARATOR ' | ') as keterangan";
@@ -228,7 +234,9 @@ class OrtuRaporController extends BaseController
             foreach ($kolomArray as $kolom) {
                 $totals[$kolom] = 0;
                 foreach ($bulanAktif as $b) {
-                    $isSudahLewat = ($tahun < $currentYear) || ($tahun == $currentYear && (int)$b < $currentMonth);
+                    $isSudahLewat = ($tahun < $currentYear)
+                         || ($tahun == $currentYear && (int)$b < $currentMonth)
+                         || ($tahun == $currentYear && (int)$b == $currentMonth && in_array($currentMonth, [6, 12]) && $currentDay >= 15);
                     $matrix[$kolom][$b] = $isSudahLewat ? 'A' : '-'; 
                 }
             }
@@ -236,7 +244,9 @@ class OrtuRaporController extends BaseController
 
             foreach ($dataRaw as $dr) {
                 $b = $dr['bulan'];
-                $isSudahLewat = ($tahun < $currentYear) || ($tahun == $currentYear && (int)$b < $currentMonth);
+                $isSudahLewat = ($tahun < $currentYear)
+                     || ($tahun == $currentYear && (int)$b < $currentMonth)
+                     || ($tahun == $currentYear && (int)$b == $currentMonth && in_array($currentMonth, [6, 12]) && $currentDay >= 15);
                 if ($isSudahLewat) {
                     foreach ($kolomArray as $kolom) {
                         if (isset($dr[$kolom])) {
@@ -322,7 +332,7 @@ class OrtuRaporController extends BaseController
             $isDouble = in_array($namaMapel, $namaMapelUnik);
 
             if ((strpos($key, 'S_') === 0 || strpos($key, 'C_') === 0) && !$isSembunyi && !$isDouble) {
-                $matrixSumatif[$key] = ['nama_mapel' => $namaMapel, 'nilai' => [], 'total' => 0, 'count' => 0];
+                $matrixSumatif[$key] = ['nama_mapel' => $namaMapel, 'nilai' => []];
                 foreach ($bulanAktif as $b) { $matrixSumatif[$key]['nilai'][$b] = null; }
                 $namaMapelUnik[] = $namaMapel; 
             }
@@ -342,9 +352,7 @@ class OrtuRaporController extends BaseController
             }
 
             if (isset($matrixSumatif[$targetKey]) && is_numeric($sr['nilai_angka'])) {
-                $matrixSumatif[$targetKey]['nilai'][$bln] = (float)$sr['nilai_angka'];
-                $matrixSumatif[$targetKey]['total'] += (float)$sr['nilai_angka'];
-                $matrixSumatif[$targetKey]['count']++;
+                $matrixSumatif[$targetKey]['nilai'][$bln] = round((float)$sr['nilai_angka']);
             }
         }
 
@@ -354,22 +362,35 @@ class OrtuRaporController extends BaseController
         $anekdot = $db->table('catatan_anekdot')->select('tanggal, kejadian')->where('student_id', $student_id)->whereIn('MONTH(tanggal)', $bulanAktif)->where('YEAR(tanggal)', $tahun)->orderBy('tanggal', 'ASC')->get()->getResultArray();
         $prestasi = $db->table('catatan_prestasi')->select('nama_prestasi, keterangan, created_at')->where('student_id', $student_id)->whereIn('MONTH(created_at)', $bulanAktif)->where('YEAR(created_at)', $tahun)->orderBy('created_at', 'ASC')->get()->getResultArray();
 
-        // G. TARIK DATA NILAI AL-QUR'AN
+       // G. TARIK DATA NILAI AL-QUR'AN
         $matrixQuran = [
             'Tahsin'  => ['nilai' => [], 'total' => 0, 'count' => 0],
             'Tahfidz' => ['nilai' => [], 'total' => 0, 'count' => 0],
             'Kitabah' => ['nilai' => [], 'total' => 0, 'count' => 0],
         ];
 
-        foreach (['Tahsin', 'Tahfidz', 'Kitabah'] as $aspek) { foreach ($bulanAktif as $b) { $matrixQuran[$aspek]['nilai'][$b] = null; } }
+        foreach (['Tahsin', 'Tahfidz', 'Kitabah'] as $aspek) {
+            foreach ($bulanAktif as $b) {
+                $matrixQuran[$aspek]['nilai'][$b] = null;
+            }
+        }
 
         $quranRaw = [];
         if ($db->tableExists('quran_penilaian')) { 
-            $quranRaw = $db->table('quran_penilaian')->select('bulan, tahsin_nilai, tahfidz_nilai, kitabah_nilai')->where('student_id', $student_id)->whereIn('bulan', $bulanAktif)->where('tahun', $tahun)->get()->getResultArray();
+            $quranRaw = $db->table('quran_penilaian')
+                           ->select('bulan, tahsin_nilai, tahfidz_nilai, kitabah_nilai')
+                           ->where('student_id', $student_id)
+                           ->whereIn('bulan', $bulanAktif)
+                           ->where('tahun', $tahun)
+                           ->get()->getResultArray();
         }
 
         $tempNilai = ['Tahsin' => [], 'Tahfidz' => [], 'Kitabah' => []];
-        foreach ($bulanAktif as $b) { $tempNilai['Tahsin'][$b] = []; $tempNilai['Tahfidz'][$b] = []; $tempNilai['Kitabah'][$b] = []; }
+        foreach ($bulanAktif as $b) {
+            $tempNilai['Tahsin'][$b]  = [];
+            $tempNilai['Tahfidz'][$b] = [];
+            $tempNilai['Kitabah'][$b] = [];
+        }
 
         foreach ($quranRaw as $qr) {
             $bln = $qr['bulan'];
@@ -380,10 +401,11 @@ class OrtuRaporController extends BaseController
 
         foreach (['Tahsin', 'Tahfidz', 'Kitabah'] as $aspek) {
             foreach ($bulanAktif as $b) {
+                if (in_array($b, ['06', '12'])) continue;
                 $kumpulanNilai = $tempNilai[$aspek][$b];
                 if (count($kumpulanNilai) > 0) {
-                    $rataBulan = array_sum($kumpulanNilai) / count($kumpulanNilai);
-                    $matrixQuran[$aspek]['nilai'][$b] = round($rataBulan, 1); 
+                    $rataBulan = round(array_sum($kumpulanNilai) / count($kumpulanNilai));
+                    $matrixQuran[$aspek]['nilai'][$b] = $rataBulan; 
                     $matrixQuran[$aspek]['total'] += $rataBulan;
                     $matrixQuran[$aspek]['count']++;
                 }
@@ -411,6 +433,7 @@ class OrtuRaporController extends BaseController
         };
 
         $assignScore = function(&$matrixRow, &$rawList, $dbBulan, $nilai) use ($bulanAktif, $getPredikatEskul, $getNumericFromPredikat) {
+            if (in_array((int)$dbBulan, [6, 12])) return;
             $pred = $getPredikatEskul($nilai);
             if ($pred === '-') return;
             foreach ($bulanAktif as $b) {

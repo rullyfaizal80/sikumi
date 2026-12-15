@@ -118,7 +118,7 @@
             </table>
         </div>
 
-        <!-- A. PERKEMBANGAN AKADEMIK -->
+       <!-- A. PERKEMBANGAN AKADEMIK -->
         <div class="section-title">A. Perkembangan Akademik (Nilai Sumatif)</div>
         <table class="data-table">
             <thead>
@@ -127,20 +127,19 @@
                     <?php foreach ($semuaBulan as $b): ?>
                         <th class="col-angka"><?= $namaBulanIndo[$b] ?></th>
                     <?php endforeach; ?>
-                    <th class="col-rata" style="vertical-align: middle;">Rata-rata</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($matrixSumatif)): ?>
-                    <tr><td colspan="<?= count($semuaBulan) + 2 ?>" class="text-center text-muted">Belum ada data nilai mata pelajaran.</td></tr>
+                    <tr><td colspan="<?= count($semuaBulan) + 1 ?>" class="text-center text-muted">Belum ada data nilai mata pelajaran.</td></tr>
                 <?php else: ?>
                     <?php foreach ($matrixSumatif as $mapel): ?>
                         <tr>
                             <td class="col-aspek" style="font-weight: 600;"><?= esc($mapel['nama_mapel']) ?></td>
                             <?php foreach ($semuaBulan as $b): ?>
-                                <td class="col-angka"><?= $fmt($mapel['nilai'][$b] ?? null, $b) ?></td>
+                                <?php $valSumatif = $mapel['nilai'][$b] ?? null; ?>
+                                <td class="col-angka"><?= !in_array($b, $bulanAktif) ? '' : ($valSumatif !== null ? round((float)$valSumatif) : '-') ?></td>
                             <?php endforeach; ?>
-                            <td class="col-rata"><?= $mapel['count'] > 0 ? str_replace('.', ',', round($mapel['total'] / $mapel['count'], 2)) : '-' ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -149,11 +148,14 @@
 
         <!-- B. PERKEMBANGAN AL-QUR'AN -->
         <div class="section-title">B. Perkembangan Al-Qur'an</div>
+        <?php
+            $bulanQuran = array_values(array_filter($semuaBulan, fn($b) => !in_array($b, ['06', '12'])));
+        ?>
         <table class="data-table">
             <thead> 
                 <tr> 
                     <th class="col-aspek" style="vertical-align: middle;">Aspek Penilaian</th> 
-                    <?php foreach ($semuaBulan as $b): ?> 
+                    <?php foreach ($bulanQuran as $b): ?> 
                         <th class="col-angka"><?= $namaBulanIndo[$b] ?></th> 
                     <?php endforeach; ?> 
                     <th class="col-rata" style="vertical-align: middle;">Rata-rata</th> 
@@ -161,7 +163,7 @@
             </thead>
             <tbody>
                 <?php if (empty($matrixQuran)): ?>
-                    <tr><td colspan="<?= count($semuaBulan) + 2 ?>" class="text-center text-muted">Belum ada data nilai Al-Qur'an.</td></tr>
+                    <tr><td colspan="<?= count($bulanQuran) + 2 ?>" class="text-center text-muted">Belum ada data nilai Al-Qur'an.</td></tr>
                 <?php else: ?>
                     <?php 
                         $kelasSiswa = $dataSiswa['kelas'] ?? '';
@@ -172,13 +174,26 @@
                             if ($isKelas7 && strtolower($aspek) === 'tahfidz') {
                                 continue;
                             }
+                            $totalQuran = 0;
+                            $countQuran = 0;
                         ?>
                         <tr>
                             <td class="col-aspek" style="font-weight: 600;"><?= esc($aspek) ?></td>
-                            <?php foreach ($semuaBulan as $b): ?>
-                                <td class="col-angka"><?= $fmt($dataQuran['nilai'][$b] ?? null, $b) ?></td>
+                            <?php foreach ($bulanQuran as $b): ?>
+                                <?php
+                                    $valQuran = $dataQuran['nilai'][$b] ?? null;
+                                    if (in_array($b, $bulanAktif) && $valQuran !== null) {
+                                        $nilaiBulat = round((float)$valQuran);
+                                        $totalQuran += $nilaiBulat;
+                                        $countQuran++;
+                                        $tampilQuran = $nilaiBulat;
+                                    } else {
+                                        $tampilQuran = !in_array($b, $bulanAktif) ? '' : '-';
+                                    }
+                                ?>
+                                <td class="col-angka"><?= $tampilQuran ?></td>
                             <?php endforeach; ?>
-                            <td class="col-rata"><?= $dataQuran['count'] > 0 ? str_replace('.', ',', round($dataQuran['total'] / $dataQuran['count'], 2)) : '-' ?></td>
+                            <td class="col-rata"><?= $countQuran > 0 ? round($totalQuran / $countQuran) : '-' ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -347,11 +362,14 @@
 
         <!-- G. EKSTRAKURIKULER, PRAMUKA & PEMINATAN -->
         <div class="section-title">G. Ekstrakurikuler, Pramuka & Peminatan</div>
+        <?php
+            $bulanEskul = array_values(array_filter($semuaBulan, fn($b) => !in_array($b, ['06', '12'])));
+        ?>
         <table class="data-table">
             <thead>
                 <tr>
                     <th class="col-aspek">Kegiatan / Ekstrakurikuler</th>
-                    <?php foreach ($semuaBulan as $b): ?>
+                    <?php foreach ($bulanEskul as $b): ?>
                         <th class="col-angka"><?= $namaBulanIndo[$b] ?? $b ?></th>
                     <?php endforeach; ?>
                     <th class="col-rata">Predikat</th>
@@ -359,12 +377,12 @@
             </thead>
             <tbody>
                 <?php if (empty($matrixEskul)): ?>
-                    <tr><td colspan="<?= count($semuaBulan) + 2 ?>" class="text-center text-muted">Belum ada data ekstrakurikuler.</td></tr>
+                    <tr><td colspan="<?= count($bulanEskul) + 2 ?>" class="text-center text-muted">Belum ada data ekstrakurikuler.</td></tr>
                 <?php else: ?>
                     <?php foreach ($matrixEskul as $key => $row): ?>
                     <tr>
                         <td class="col-aspek"><?= esc($row['label']) ?></td>
-                        <?php foreach ($semuaBulan as $b): ?>
+                        <?php foreach ($bulanEskul as $b): ?>
                             <td class="col-angka"><?= in_array($b, $bulanAktif) ? esc($row['bulan'][$b] ?? '-') : '' ?></td>
                         <?php endforeach; ?>
                         <td class="col-rata"><strong><?= esc($row['predikat_akhir'] ?? '-') ?></strong></td>
