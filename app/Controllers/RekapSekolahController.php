@@ -88,6 +88,30 @@ class RekapSekolahController extends BaseController
                            ->orderBy('rombel_name', 'ASC')
                            ->get()->getResultArray();
 
+        // Hitung Jumlah Siswa Laki-laki, Perempuan, & Total pada Tahun Ajaran terpilih
+        $totalSiswaL = 0;
+        $totalSiswaP = 0;
+        $totalSiswa  = 0;
+
+        $rombelIdsAwal = array_column($daftarRombel, 'id');
+        if (!empty($rombelIdsAwal)) {
+            $listSiswaRombel = $db->table('class_rombel_students crs')
+                                  ->select('DISTINCT(crs.student_id) as student_id, sp.gender')
+                                  ->join('student_profiles sp', 'sp.user_id = crs.student_id', 'left')
+                                  ->whereIn('crs.rombel_id', $rombelIdsAwal)
+                                  ->get()->getResultArray();
+
+            foreach ($listSiswaRombel as $sw) {
+                $jk = strtoupper(trim((string)($sw['gender'] ?? '')));
+                if ($jk === 'L') {
+                    $totalSiswaL++;
+                } elseif ($jk === 'P') {
+                    $totalSiswaP++;
+                }
+                $totalSiswa++;
+            }
+        }
+
         $rekapAbsensi  = [];
         $tingkatCounts = [];
         $rekapTingkat  = [];
@@ -969,6 +993,167 @@ class RekapSekolahController extends BaseController
             }
         }
 
+        // ---------------------------------------------------------
+        // 3H-3. PERHITUNGAN NILAI RAPOR (70% Sumatif + 30% ASAS)
+        // ---------------------------------------------------------
+        $rekapRapor          = [];
+        $rataRaporMapel      = [];
+        $statRaporMapel      = [];
+        $statAllRaporSekolah = ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
+
+        if ($tampilkanAsas) {
+            // Tentukan bulan sumatif 1 semester penuh sesuai semester aktif
+            $bulanSumatifSemester = ($semesterDb === 'Ganjil')
+                ? ['07', '08', '09', '10', '11']
+                : ['01', '02', '03', '04', '05'];
+
+            // 1. Ambil rata-rata nilai sumatif per siswa per rombel per mapel
+            $sumatifSiswaMap = [];
+            if (!empty($rombelIds) && !empty($mapelIds)) {
+                $rawSumatif = $db->table('nilai_sumatif')
+                                 ->select('rombel_id, student_id, mapel_id, AVG(nilai_angka) as avg_sumatif')
+                                 ->whereIn('rombel_id', $rombelIds)
+                                 ->whereIn('mapel_id', $mapelIds)
+                                 ->where('academic_year_id', $idTahunAjaran)
+                                 ->where('nilai_angka >', 0)
+                                 ->whereIn('bulan', $bulanSumatifSemester)
+                                 ->groupBy('rombel_id, student_id, mapel_id')
+                                 ->get()->getResultArray();
+
+                foreach ($rawSumatif as $rsItem) {
+                    $key = $rsItem['rombel_id'] . '_' . $rsItem['student_id'] . '_' . $rsItem['mapel_id'];
+                    $sumatifSiswaMap[$key] = (float)$rsItem['avg_sumatif'];
+                }
+            }
+
+            // 2. Ambil nilai ASAS per siswa per rombel per mapel
+            $asasSiswaMap = [];
+            if (!empty($rombelIds) && !empty($mapelIds)) {
+                $rawAsas = $db->table('nilai_asas')
+                              ->select('rombel_id, student_id, mapel_id, AVG(gabungan) as avg_asas')
+                              ->whereIn('rombel_id', $rombelIds)
+                              ->whereIn('mapel_id', $mapelIds)
+                              ->where('academic_year_id', $idTahunAjaran)
+                              ->where('semester', $semesterDb)
+                              ->where('student_id !=', 0)
+                              ->where('gabungan >', 0)
+                              ->groupBy('rombel_id, student_id, mapel_id')
+                              ->get()->getResultArray();
+
+                foreach ($rawAsas as $raItem) {
+                    $key = $raItem['rombel_id'] . '_' . $raItem['student_id'] . '_' . $raItem['mapel_id'];
+                    $asasSiswaMap[$key] = (float)$raItem['avg_asas'];
+                }
+            }
+
+            // 3. Gabungkan bobot (70% Sumatif + 30% ASAS) per siswa
+            $raporData = []; // [rombel_id][mapel_id][] = nilai_rapor
+            $allKeys   = array_unique(array_merge(array_keys($sumatifSiswaMap), array_keys($asasSiswaMap)));
+
+            foreach ($allKeys as $key) {
+                [$rId, $sId, $mId] = explode('_', $key, 3);
+                $nSumatif = $sumatifSiswaMap[$key] ?? 0;
+                $nAsas    = $asasSiswaMap[$key] ?? 0;
+
+                if ($nSumatif > 0 || $nAsas > 0) {
+                    $nilaiRapor = ($nSumatif * 0.7) + ($nAsas * 0.3);
+                    $raporData[$rId][$mId][] = $nilaiRapor;
+                }
+            }
+
+            // 4. Susun statistik per kelas & per mapel
+            $sekolahPerMapelVals = [];
+            $sekolahAllVals      = [];
+
+            foreach ($daftarRombel as $rombel) {
+                $rombel_id = (string)$rombel['id'];
+                $rowRapor  = ['rombel_name' => $rombel['rombel_name']];
+                $kelasAllVals = [];
+
+                foreach ($daftarMapel as $mapel) {
+                    $mapel_id = $mapel['id'];
+                    $vals     = $raporData[$rombel_id][$mapel_id] ?? [];
+                    $cnt      = count($vals);
+
+                    if ($cnt > 0) {
+                        $tuntasCnt = count(array_filter($vals, fn($v) => round($v) >= 70));
+                        $avgVal    = round(array_sum($vals) / $cnt);
+                        $minVal    = round(min($vals));
+                        $maxVal    = round(max($vals));
+
+                        $rowRapor['mapel_' . $mapel_id] = [
+                            'avg'    => $avgVal,
+                            'tuntas' => round(($tuntasCnt / $cnt) * 100),
+                            'min'    => $minVal,
+                            'max'    => $maxVal,
+                        ];
+
+                        if (!isset($rataRaporMapel[$mapel_id])) {
+                            $rataRaporMapel[$mapel_id] = ['total' => 0, 'count' => 0];
+                        }
+                        if ($avgVal > 0) {
+                            $rataRaporMapel[$mapel_id]['total'] += $avgVal;
+                            $rataRaporMapel[$mapel_id]['count']++;
+                        }
+
+                        foreach ($vals as $v) {
+                            $sekolahPerMapelVals[$mapel_id][] = $v;
+                            $sekolahAllVals[] = $v;
+                            $kelasAllVals[]   = $v;
+                        }
+                    } else {
+                        $rowRapor['mapel_' . $mapel_id] = ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
+                    }
+                }
+
+                // All Mapel Rapor per Kelas
+                $cntAllKelas = count($kelasAllVals);
+                if ($cntAllKelas > 0) {
+                    $tuntasAllKelas = count(array_filter($kelasAllVals, fn($v) => round($v) >= 70));
+                    $rowRapor['all_mapel'] = [
+                        'avg'    => round(array_sum($kelasAllVals) / $cntAllKelas),
+                        'tuntas' => round(($tuntasAllKelas / $cntAllKelas) * 100),
+                        'min'    => round(min($kelasAllVals)),
+                        'max'    => round(max($kelasAllVals)),
+                    ];
+                } else {
+                    $rowRapor['all_mapel'] = ['avg' => 0, 'tuntas' => 0, 'min' => 0, 'max' => 0];
+                }
+
+                $rekapRapor[] = $rowRapor;
+            }
+
+            // Statistik Sekolah per Mapel (Rapor)
+            foreach ($daftarMapel as $mapel) {
+                $mapel_id = $mapel['id'];
+                $vals     = $sekolahPerMapelVals[$mapel_id] ?? [];
+                $cnt      = count($vals);
+
+                if ($cnt > 0) {
+                    $tuntasCnt = count(array_filter($vals, fn($v) => round($v) >= 70));
+                    $statRaporMapel[$mapel_id] = [
+                        'persen_tuntas' => round(($tuntasCnt / $cnt) * 100),
+                        'min'           => round(min($vals)),
+                        'max'           => round(max($vals)),
+                    ];
+                } else {
+                    $statRaporMapel[$mapel_id] = ['persen_tuntas' => 0, 'min' => 0, 'max' => 0];
+                }
+            }
+
+            // Statistik Rekap Sekolah All Mapel (Rapor)
+            $cntAllSek = count($sekolahAllVals);
+            if ($cntAllSek > 0) {
+                $tuntasAllSek = count(array_filter($sekolahAllVals, fn($v) => round($v) >= 70));
+                $statAllRaporSekolah = [
+                    'avg'    => round(array_sum($sekolahAllVals) / $cntAllSek),
+                    'tuntas' => round(($tuntasAllSek / $cntAllSek) * 100),
+                    'min'    => round(min($sekolahAllVals)),
+                    'max'    => round(max($sekolahAllVals)),
+                ];
+            }
+        }
+
         // =========================================================
         // 3I. LOGIKA REKAP ANEKDOT
         // =========================================================
@@ -1040,6 +1225,8 @@ class RekapSekolahController extends BaseController
         $sumatifMapelTuntas = [];
         $asasMapelAvg       = [];
         $asasMapelTuntas    = [];
+        $raporMapelAvg      = [];
+        $raporMapelTuntas   = [];
 
         foreach ($daftarMapel as $m) {
             $mid = $m['id'];
@@ -1047,6 +1234,8 @@ class RekapSekolahController extends BaseController
             $sumatifMapelTuntas[] = round($statSumatifMapel[$mid]['persen_tuntas'] ?? 0);
             $asasMapelAvg[]       = (isset($rataAsasMapel[$mid]) && $rataAsasMapel[$mid]['count'] > 0) ? round($rataAsasMapel[$mid]['total'] / $rataAsasMapel[$mid]['count']) : 0;
             $asasMapelTuntas[]    = round($statAsasMapel[$mid]['persen_tuntas'] ?? 0);
+            $raporMapelAvg[]      = (isset($rataRaporMapel[$mid]) && $rataRaporMapel[$mid]['count'] > 0) ? round($rataRaporMapel[$mid]['total'] / $rataRaporMapel[$mid]['count']) : 0;
+            $raporMapelTuntas[]   = round($statRaporMapel[$mid]['persen_tuntas'] ?? 0);
         }
 
         $chartPayload = [
@@ -1087,6 +1276,10 @@ class RekapSekolahController extends BaseController
             'asasMapelTuntas'     => $asasMapelTuntas,
             'asasKelasLabels'     => array_column($rekapAsas, 'rombel_name'),
             'asasKelasAvg'        => array_map(fn($r) => round($r['all_mapel']['avg'] ?? 0), $rekapAsas),
+            'raporMapelAvg'       => $raporMapelAvg,
+            'raporMapelTuntas'    => $raporMapelTuntas,
+            'raporKelasLabels'    => array_column($rekapRapor, 'rombel_name'),
+            'raporKelasAvg'       => array_map(fn($r) => round($r['all_mapel']['avg'] ?? 0), $rekapRapor),
             'anekdotTotal'        => array_column($rekapAnekdot, 'total'),
             'prestasiTotal'       => array_column($rekapPrestasi, 'total'),
         ];
@@ -1102,6 +1295,11 @@ class RekapSekolahController extends BaseController
             'namaBulan'        => $namaBulan,
             'periodeTeks'      => $periodeTeks,
             'chartPayloadJson' => json_encode($chartPayload),
+
+            // Variabel Jumlah Siswa
+            'totalSiswaL'      => $totalSiswaL,
+            'totalSiswaP'      => $totalSiswaP,
+            'totalSiswa'       => $totalSiswa,
 
             // Variabel Absensi
             'hariEfektif'     => $hariEfektif,
@@ -1176,6 +1374,11 @@ class RekapSekolahController extends BaseController
             'rataAsasMapel'       => $rataAsasMapel,
             'statAsasMapel'       => $statAsasMapel,
             'statAllAsasSekolah'  => $statAllAsasSekolah,
+
+            'rekapRapor'          => $rekapRapor,
+            'rataRaporMapel'      => $rataRaporMapel,
+            'statRaporMapel'      => $statRaporMapel,
+            'statAllRaporSekolah' => $statAllRaporSekolah,
 
             // Variabel Anekdot & Prestasi
             'rekapAnekdot'           => $rekapAnekdot,

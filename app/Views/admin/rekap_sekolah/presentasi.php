@@ -252,10 +252,41 @@
                 </span>
             </div>
 
-            <div class="my-auto">
+           <div class="my-auto">
                 <p class="text-uppercase fw-bold mb-1" style="letter-spacing: 2px; color: #90caf9;">Evaluasi Kurikulum & Kesiswaan</p>
                 <h1 class="display-5 fw-bold mb-2">LAPORAN REKAPITULASI SEKOLAH</h1>
                 <h3 class="fw-semibold mb-3" style="color: #e3f2fd;">MTs INFORMATIKA MIMHA &bull; <?= esc($periodeTeks) ?></h3>
+
+                <!-- Card Jumlah Siswa di Cover -->
+                <div class="row g-3 mt-1" style="max-width: 720px;">
+                    <div class="col-4">
+                        <div class="kpi-box py-2 px-3 d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="small text-uppercase opacity-75" style="font-size: 11px;">Laki-Laki</div>
+                                <div class="fs-4 fw-bold text-white"><?= number_format($totalSiswaL ?? 0, 0, ',', '.') ?></div>
+                            </div>
+                            <i class="fas fa-male fs-3 opacity-50"></i>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="kpi-box py-2 px-3 d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="small text-uppercase opacity-75" style="font-size: 11px;">Perempuan</div>
+                                <div class="fs-4 fw-bold text-white"><?= number_format($totalSiswaP ?? 0, 0, ',', '.') ?></div>
+                            </div>
+                            <i class="fas fa-female fs-3 opacity-50"></i>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="kpi-box py-2 px-3 d-flex align-items-center justify-content-between" style="background: rgba(255, 202, 40, 0.22); border-color: rgba(255, 202, 40, 0.5);">
+                            <div>
+                                <div class="small text-uppercase fw-bold" style="font-size: 11px; color: #ffca28;">Total Siswa</div>
+                                <div class="fs-4 fw-bold" style="color: #ffca28;"><?= number_format($totalSiswa ?? 0, 0, ',', '.') ?></div>
+                            </div>
+                            <i class="fas fa-users fs-3" style="color: #ffca28; opacity: 0.8;"></i>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="row g-3">
@@ -309,6 +340,23 @@
                     </div>
                 </div>
                 <div class="side-summary">
+                    <div class="stat-pill" style="background: #eff6ff; border-left-color: #1d4ed8;">
+                        <div class="small text-muted fw-bold mb-1"><i class="fas fa-users text-primary me-1"></i> Data Jumlah Siswa</div>
+                        <div class="d-flex justify-content-between align-items-center text-center mt-2">
+                            <div class="px-2 py-1 rounded bg-white border flex-fill me-1">
+                                <div style="font-size: 10px;" class="text-muted fw-bold">LAKI-LAKI</div>
+                                <div class="fw-bold text-primary fs-6"><?= number_format($totalSiswaL ?? 0, 0, ',', '.') ?></div>
+                            </div>
+                            <div class="px-2 py-1 rounded bg-white border flex-fill mx-1">
+                                <div style="font-size: 10px;" class="text-muted fw-bold">PEREMPUAN</div>
+                                <div class="fw-bold fs-6" style="color: #c2185b;"><?= number_format($totalSiswaP ?? 0, 0, ',', '.') ?></div>
+                            </div>
+                            <div class="px-2 py-1 rounded bg-primary text-white flex-fill ms-1">
+                                <div style="font-size: 10px;" class="fw-bold opacity-75">TOTAL</div>
+                                <div class="fw-bold fs-6"><?= number_format($totalSiswa ?? 0, 0, ',', '.') ?></div>
+                            </div>
+                        </div>
+                    </div>
                     <div class="stat-pill">
                         <div class="small text-muted fw-bold">Rata-rata Hadir Sekolah</div>
                         <div class="fs-3 fw-bold text-primary"><?= round($avg_h ?? 0) ?>%</div>
@@ -487,6 +535,30 @@
                     <div class="chart-title">Rata-rata All Mapel ASAS per Kelas</div>
                     <div class="chart-canvas-wrap">
                         <canvas id="chartAsasKelas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <!-- SLIDE 9C: CAPAIAN NILAI RAPOR (70% SUMATIF + 30% ASAS) -->
+        <?php if (!empty($tampilkanAsas)): ?>
+        <div class="slide-card">
+            <div class="slide-header">
+                <h4><i class="fas fa-book-reader me-2 text-primary"></i>9C. Capaian Nilai Rapor (70% Sumatif + 30% ASAS)</h4>
+                <span class="slide-badge">Rata-rata Sekolah: <?= round($statAllRaporSekolah['avg'] ?? 0) ?> | Ketuntasan: <?= round($statAllRaporSekolah['tuntas'] ?? 0) ?>%</span>
+            </div>
+            <div class="slide-body">
+                <div class="chart-panel" style="flex: 1.4;">
+                    <div class="chart-title">Rata-rata Nilai Rapor & % Ketuntasan Sekolah per Mata Pelajaran</div>
+                    <div class="chart-canvas-wrap">
+                        <canvas id="chartRaporMapel"></canvas>
+                    </div>
+                </div>
+                <div class="chart-panel" style="flex: 1;">
+                    <div class="chart-title">Rata-rata All Mapel Rapor per Kelas</div>
+                    <div class="chart-canvas-wrap">
+                        <canvas id="chartRaporKelas"></canvas>
                     </div>
                 </div>
             </div>
@@ -737,6 +809,29 @@
                 data: {
                     labels: chartData.asasKelasLabels,
                     datasets: [{ label: 'Rata-rata All Mapel ASAS', data: chartData.asasKelasAvg, backgroundColor: '#f59e0b', borderRadius: 6 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+            });
+        }
+
+        if (chartData.tampilkanAsas && document.getElementById('chartRaporMapel')) {
+            new Chart(document.getElementById('chartRaporMapel'), {
+                type: 'bar',
+                data: {
+                    labels: chartData.mapelLabels,
+                    datasets: [
+                        { label: 'Rata-rata Rapor', data: chartData.raporMapelAvg, backgroundColor: '#0d47a1' },
+                        { label: '% Tuntas (KKM 70)', data: chartData.raporMapelTuntas, backgroundColor: '#16a34a' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+            });
+
+            new Chart(document.getElementById('chartRaporKelas'), {
+                type: 'bar',
+                data: {
+                    labels: chartData.raporKelasLabels,
+                    datasets: [{ label: 'Rata-rata All Mapel Rapor', data: chartData.raporKelasAvg, backgroundColor: '#ff9f00', borderRadius: 6 }]
                 },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
             });
