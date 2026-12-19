@@ -212,12 +212,10 @@
         <?php endforeach; ?>
     </div>
 
-
     <div class="page-break"></div>
     <div style="padding-top: 15px;"></div> 
 
-
-    <?php if(!empty($agendaKaldik)): ?>
+   <?php if(!empty($agendaKaldik)): ?>
     <div class="legend-box border border-dark p-2 mb-4" style="background-color: #fffdf5; border-radius: 4px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
         <div class="font-weight-bold text-uppercase mb-2 pb-1" style="color: #002060; border-bottom: 1px dashed #ccc; font-size: 11px;">Keterangan Warna & Agenda Kegiatan:</div>
         <div class="row g-1">
@@ -229,35 +227,41 @@
                 '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des'
             ];
 
-            foreach ($agendaKaldik as $ag): 
-                $startDay = date('d', strtotime($ag['start_date']));
-                $startMonth = date('m', strtotime($ag['start_date']));
-                
-                $endDay = date('d', strtotime($ag['end_date']));
-                $endMonth = date('m', strtotime($ag['end_date']));
-                
-                if ($startMonth === $endMonth) {
-                    if ($startDay === $endDay) {
-                        $tglText = $startDay . ' ' . $namaBulanIndo[$startMonth];
-                    } else {
-                        $tglText = $startDay . '-' . $endDay . ' ' . $namaBulanIndo[$startMonth];
-                    }
-                } else {
-                    $tglText = $startDay . ' ' . $namaBulanIndo[$startMonth] . ' - ' . $endDay . ' ' . $namaBulanIndo[$endMonth];
-                }
+            // Bagi agenda menjadi 3 kolom vertikal (urut ke bawah)
+            $perKolom = max(1, (int) ceil(count($agendaKaldik) / 3));
+            $kolomAgenda = array_chunk($agendaKaldik, $perKolom);
+
+            foreach ($kolomAgenda as $listKolom): 
             ?>
-            <div class="col-4 mb-1">
-                <table style="width: 100%; border: none; font-size: 10px; line-height: 1.2;">
+            <div class="col-4">
+                <?php foreach ($listKolom as $ag): 
+                    $startDay   = date('d', strtotime($ag['start_date']));
+                    $startMonth = date('m', strtotime($ag['start_date']));
+                    
+                    $endDay   = date('d', strtotime($ag['end_date']));
+                    $endMonth = date('m', strtotime($ag['end_date']));
+                    
+                    if ($startMonth === $endMonth) {
+                        if ($startDay === $endDay) {
+                            $tglText = $startDay . ' ' . $namaBulanIndo[$startMonth];
+                        } else {
+                            $tglText = $startDay . '-' . $endDay . ' ' . $namaBulanIndo[$startMonth];
+                        }
+                    } else {
+                        $tglText = $startDay . ' ' . $namaBulanIndo[$startMonth] . ' - ' . $endDay . ' ' . $namaBulanIndo[$endMonth];
+                    }
+                ?>
+                <table style="width: 100%; border: none; font-size: 10px; line-height: 1.2; margin-bottom: 4px;">
                     <tr>
                         <td style="width: 12px; padding: 0; vertical-align: top; padding-top: 2px;">
                             <span style="display: block; width: 8px; height: 8px; border-radius: 2px; background-color: <?= $ag['color_hex'] ?>; border: 1px solid #777; -webkit-print-color-adjust: exact; print-color-adjust: exact;"></span>
                         </td>
                         <td style="width: 105px; min-width: 105px; max-width: 105px; padding: 0; vertical-align: top; white-space: nowrap; overflow: hidden;" class="font-weight-bold text-dark"><?= $tglText ?></td>
-                        
                         <td style="width: 8px; padding: 0; vertical-align: top;" class="font-weight-bold text-center text-dark">:</td>
                         <td style="padding: 0; vertical-align: top; padding-left: 3px;" class="text-dark"><?= esc($ag['event_name']) ?></td>
                     </tr>
                 </table>
+                <?php endforeach; ?>
             </div>
             <?php endforeach; ?>
         </div>
