@@ -294,7 +294,7 @@ class OrtuRaporController extends BaseController
                     }
                 }
                 if ($jmlBulanValid > 0) {
-                    $rataSkor = (int) round($totalSkor / $jmlBulanValid);
+                    $rataSkor = (int) round($totalSkor / $jmlBulanValid, 0, PHP_ROUND_HALF_DOWN);
                     $totalsPredikat[$kolom] = $hurufDariSkor[$rataSkor] ?? '-';
                 } else {
                     $totalsPredikat[$kolom] = '-';
@@ -515,7 +515,7 @@ class OrtuRaporController extends BaseController
                 }
             }
             if ($jmlBulanValid > 0) {
-                $rataSkor = (int) round($totalSkor / $jmlBulanValid);
+                $rataSkor = (int) round($totalSkor / $jmlBulanValid, 0, PHP_ROUND_HALF_DOWN);
                 $matrixEskul[$key]['predikat_akhir'] = $hurufDariSkorEskul[$rataSkor] ?? '-';
             } else {
                 $matrixEskul[$key]['predikat_akhir'] = '-';
