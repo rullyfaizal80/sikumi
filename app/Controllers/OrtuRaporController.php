@@ -153,7 +153,7 @@ class OrtuRaporController extends BaseController
         }
         if ($totalMentah['M'] > 0) { $totalAbsen['M'] = $totalMentah['M'] . ' mnt'; }
 
-       // D. TARIK DATA KEPATUHAN & KARAKTER
+        // D. TARIK DATA KEPATUHAN & KARAKTER
         $currentYear  = (int)date('Y');
         $currentMonth = (int)date('m');
         $currentDay   = (int)date('d');
@@ -278,8 +278,28 @@ class OrtuRaporController extends BaseController
                 }
             }
 
+            // Predikat akhir dihitung dari rata-rata huruf bulanan (A=4, B=3, C=2, D=1)
+            $skorHuruf     = ['A' => 4, 'B' => 3, 'C' => 2, 'D' => 1];
+            $hurufDariSkor = [4 => 'A', 3 => 'B', 2 => 'C', 1 => 'D'];
+
             $totalsPredikat = [];
-            foreach ($totals as $kolom => $nilaiTotal) { $totalsPredikat[$kolom] = $getPredikat($nilaiTotal); }
+            foreach ($kolomArray as $kolom) {
+                $totalSkor     = 0;
+                $jmlBulanValid = 0;
+                foreach ($bulanAktif as $b) {
+                    $p = $matrix[$kolom][$b] ?? '-';
+                    if (isset($skorHuruf[$p])) {
+                        $totalSkor += $skorHuruf[$p];
+                        $jmlBulanValid++;
+                    }
+                }
+                if ($jmlBulanValid > 0) {
+                    $rataSkor = (int) round($totalSkor / $jmlBulanValid);
+                    $totalsPredikat[$kolom] = $hurufDariSkor[$rataSkor] ?? '-';
+                } else {
+                    $totalsPredikat[$kolom] = '-';
+                }
+            }
 
             return [
                 'matrix'             => $matrix, 
@@ -362,7 +382,7 @@ class OrtuRaporController extends BaseController
         $anekdot = $db->table('catatan_anekdot')->select('tanggal, kejadian')->where('student_id', $student_id)->whereIn('MONTH(tanggal)', $bulanAktif)->where('YEAR(tanggal)', $tahun)->orderBy('tanggal', 'ASC')->get()->getResultArray();
         $prestasi = $db->table('catatan_prestasi')->select('nama_prestasi, keterangan, created_at')->where('student_id', $student_id)->whereIn('MONTH(created_at)', $bulanAktif)->where('YEAR(created_at)', $tahun)->orderBy('created_at', 'ASC')->get()->getResultArray();
 
-       // G. TARIK DATA NILAI AL-QUR'AN
+        // G. TARIK DATA NILAI AL-QUR'AN
         $matrixQuran = [
             'Tahsin'  => ['nilai' => [], 'total' => 0, 'count' => 0],
             'Tahfidz' => ['nilai' => [], 'total' => 0, 'count' => 0],
@@ -460,7 +480,11 @@ class OrtuRaporController extends BaseController
         ];
         $rawScores = ['Pramuka' => [], 'Ekstrakurikuler' => [], 'Peminatan' => []];
 
-        foreach ($bulanAktif as $b) { $matrixEskul['Pramuka']['bulan'][$b] = '-'; $matrixEskul['Ekstrakurikuler']['bulan'][$b] = '-'; $matrixEskul['Peminatan']['bulan'][$b] = '-'; }
+        foreach ($bulanAktif as $b) {
+            $matrixEskul['Pramuka']['bulan'][$b]         = '-';
+            $matrixEskul['Ekstrakurikuler']['bulan'][$b] = '-';
+            $matrixEskul['Peminatan']['bulan'][$b]       = '-';
+        }
 
         if ($db->tableExists('pramuka_grades')) {
             $pramukaRaw = $db->table('pramuka_grades')->select('bulan, nilai')->where('student_id', $student_id)->whereIn('bulan', $bulanAktif)->get()->getResultArray();
@@ -474,10 +498,27 @@ class OrtuRaporController extends BaseController
             $eskulRaw = $db->table('eskul_grades')->select('bulan, nilai')->where('student_id', $student_id)->whereIn('bulan', $bulanAktif)->get()->getResultArray();
             foreach ($eskulRaw as $er) { $assignScore($matrixEskul['Ekstrakurikuler'], $rawScores['Ekstrakurikuler'], $er['bulan'], $er['nilai']); }
         }
+
+        // Predikat akhir dihitung dari rata-rata huruf bulanan (A=4, B=3, C=2, D=1)
+        $skorHurufEskul     = ['A' => 4, 'B' => 3, 'C' => 2, 'D' => 1];
+        $hurufDariSkorEskul = [4 => 'A', 3 => 'B', 2 => 'C', 1 => 'D'];
+
         foreach (['Pramuka', 'Ekstrakurikuler', 'Peminatan'] as $key) {
-            if (!empty($rawScores[$key])) {
-                $avg = array_sum($rawScores[$key]) / count($rawScores[$key]);
-                $matrixEskul[$key]['predikat_akhir'] = $getPredikatEskul($avg);
+            $totalSkor     = 0;
+            $jmlBulanValid = 0;
+            foreach ($bulanAktif as $b) {
+                if (in_array($b, ['06', '12'])) continue;
+                $p = strtoupper(trim($matrixEskul[$key]['bulan'][$b] ?? '-'));
+                if (isset($skorHurufEskul[$p])) {
+                    $totalSkor += $skorHurufEskul[$p];
+                    $jmlBulanValid++;
+                }
+            }
+            if ($jmlBulanValid > 0) {
+                $rataSkor = (int) round($totalSkor / $jmlBulanValid);
+                $matrixEskul[$key]['predikat_akhir'] = $hurufDariSkorEskul[$rataSkor] ?? '-';
+            } else {
+                $matrixEskul[$key]['predikat_akhir'] = '-';
             }
         }
 
@@ -546,8 +587,6 @@ class OrtuRaporController extends BaseController
             'matrixYaumiyah'        => $matrixYaumiyah 
         ];
 
-        // Gunakan view milik Rapor Siswa yang sebelumnya kita buat,
-        // Karena view tersebut sudah bersih dari form pencarian, hanya butuh disesuaikan navigasi atasnya saja.
         return view('siswa/rapor_ortu_index', $data);
     }
 }

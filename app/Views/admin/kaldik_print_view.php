@@ -267,7 +267,7 @@
         </div>
     </div>
     <?php endif; ?>
-
+    
     <div class="mb-2 p-1 text-center text-white text-uppercase" style="background-color: #002060 !important; border-radius: 4px; font-size: 13px; font-weight: 800; border: 1px solid #002060; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
         Rekapitulasi Analisis HEB, HEF dan HLCB
     </div>
