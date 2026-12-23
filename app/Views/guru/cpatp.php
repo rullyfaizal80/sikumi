@@ -22,9 +22,9 @@
                 </p>
             </div>
             <div class="d-flex gap-2">
-                <a href="<?= base_url("guru/cpatp?mapel_id={$selectedMapelId}&kelas_id={$selectedKelasId}&print=1") ?>" target="_blank" class="btn btn-primary btn-sm font-weight-bold shadow-sm">
+                <button type="button" class="btn btn-primary btn-sm font-weight-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCetakTitiMangsa">
                     🖨️ Cetak (PDF)
-                </a>
+                </button>
                 <a href="<?= base_url('/') ?>" class="btn btn-secondary btn-sm font-weight-bold shadow-sm">
                     🏠 Kembali ke Dashboard
                 </a>
@@ -140,7 +140,7 @@
 
             <div class="card-body">
                 <div class="alert alert-info py-2 small shadow-sm">
-                    💡 <b>Info:</b> Pastikan total alokasi JP seimbang dengan <b>Total JP Tersedia</b>. Jumlah <b>Pertemuan</b> digunakan untuk menghitung banyaknya RPP yang harus dibuat (1 Pertemuan = 1 RPP).
+                    💡 <b>Info:</b> Pastikan total alokasi JP seimbang dengan <b>Total JP Tersedia</b>. Jumlah <b>Pertemuan</b> digunakan untuk menghitung banyaknya RPP yang harus dibuat (1 Pertemuan = 1 RPP). Kode IKTP otomatis mengikuti <b>Kode TP</b> (contoh: TP <code>7.1</code> → IKTP <code>7.1.1</code>, <code>7.1.2</code>).
                 </div>
 
                 <div class="table-responsive">
@@ -150,9 +150,9 @@
                                 <th width="3%" class="text-center align-middle">No</th>
                                 <th width="10%" class="align-middle">Elemen</th>
                                 <th width="7%" class="text-center align-middle">Kode</th>
-                                <th width="19%" class="align-middle">Tujuan Pembelajaran (TP)</th>
-                                <th width="18%" class="align-middle">Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</th>
-                                <th width="12%" class="align-middle">Insersi Panca Cinta (KBC)</th>
+                                <th width="18%" class="align-middle">Tujuan Pembelajaran (TP)</th>
+                                <th width="20%" class="align-middle">Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</th>
+                                <th width="11%" class="align-middle">Insersi Panca Cinta (KBC)</th>
                                 <th width="5%" class="text-center align-middle">JP</th>
                                 <th width="6%" class="text-center align-middle">Pertemuan</th>
                                 <th width="12%" class="align-middle">Pendekatan KKTP</th>
@@ -169,7 +169,26 @@
                                     <td class="font-weight-bold text-primary" dir="auto"><?= esc($dt['elemen_cp']) ?></td>
                                     <td class="text-center font-weight-bold" dir="auto"><?= esc($dt['kode_tp'] ?? '-') ?></td>
                                     <td dir="auto"><?= nl2br(esc($dt['tujuan_pembelajaran'])) ?></td>
-                                    <td dir="auto"><?= nl2br(esc($dt['iktp'] ?? $dt['kktp'] ?? '')) ?></td>
+                                    <td dir="auto">
+                                        <?php if (!empty($dt['iktp_list'])): ?>
+                                            <ul class="list-unstyled mb-0">
+                                                <?php foreach ($dt['iktp_list'] as $idx => $ik): ?>
+                                                    <?php
+                                                        $kodeTpRow = trim((string) ($dt['kode_tp'] ?? ''));
+                                                        $kodeIktpTampil = !empty($ik['kode_iktp'])
+                                                            ? $ik['kode_iktp']
+                                                            : ($kodeTpRow !== '' ? $kodeTpRow . '.' . ($idx + 1) : ($idx + 1));
+                                                    ?>
+                                                    <li class="mb-1">
+                                                        <span class="fw-bold text-success"><?= esc($kodeIktpTampil) ?></span>
+                                                        <?= esc($ik['deskripsi_iktp']) ?>
+                                                    </li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        <?php else: ?>
+                                            <?= nl2br(esc($dt['iktp'] ?? $dt['kktp'] ?? '-')) ?>
+                                        <?php endif; ?>
+                                    </td>
                                     <td dir="auto"><?= nl2br(esc($dt['insersi_kbc'] ?? $dt['lingkup_materi'] ?? '')) ?></td>
                                     <td class="text-center font-weight-bold kolom-jp-analisis"><?= esc($dt['estimasi_jp']) ?></td>
                                     <td class="text-center font-weight-bold kolom-pertemuan-analisis"><?= esc($dt['jumlah_pertemuan'] ?? 0) ?></td>
@@ -181,12 +200,12 @@
                                             data-elemen="<?= esc($dt['elemen_cp']) ?>"
                                             data-kode="<?= esc($dt['kode_tp'] ?? '') ?>"
                                             data-tp="<?= esc($dt['tujuan_pembelajaran']) ?>"
-                                            data-iktp="<?= esc($dt['iktp'] ?? $dt['kktp'] ?? '') ?>"
+                                            data-iktp-json="<?= htmlspecialchars(json_encode($dt['iktp_list'] ?? []), ENT_QUOTES, 'UTF-8') ?>"
                                             data-kbc="<?= esc($dt['insersi_kbc'] ?? $dt['lingkup_materi'] ?? '') ?>"
                                             data-jp="<?= esc($dt['estimasi_jp']) ?>"
                                             data-pertemuan="<?= esc($dt['jumlah_pertemuan'] ?? '') ?>"
                                             data-pendekatan="<?= esc($dt['pendekatan_kktp'] ?? $dt['aktivitas_tarl'] ?? '') ?>">✏️</button>
-                                        <a href="<?= base_url('guru/cpatp/delete-analisis-manual/'.$dt['id']) ?>" class="btn btn-danger btn-sm py-0 px-2" onclick="return confirm('Hapus baris ATP ini?')">🗑️</a>
+                                        <a href="<?= base_url('guru/cpatp/delete-analisis-manual/'.$dt['id']) ?>" class="btn btn-danger btn-sm py-0 px-2" onclick="return confirm('Hapus baris ATP beserta seluruh IKTP-nya?')">🗑️</a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -212,6 +231,43 @@
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL CETAK: ATUR TANGGAL TITI MANGSA                     -->
+    <!-- ========================================================= -->
+    <div class="modal fade" id="modalCetakTitiMangsa" tabindex="-1">
+        <div class="modal-dialog"><div class="modal-content shadow-lg">
+            <div class="modal-header text-white bg-primary">
+                <h6 class="modal-title font-weight-bold">📅 Atur Titi Mangsa Cetak</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <?php
+                    $titiMangsaDefault = trim((string) ($titiMangsa ?? 'Bandung, ' . date('d F Y')));
+                    $kotaDefault = 'Bandung';
+                    if (strpos($titiMangsaDefault, ',') !== false) {
+                        $bagianKota = trim(explode(',', $titiMangsaDefault)[0]);
+                        if ($bagianKota !== '') $kotaDefault = $bagianKota;
+                    }
+                ?>
+                <div class="mb-3">
+                    <label class="small font-weight-bold">Kota / Tempat</label>
+                    <input type="text" id="cetak_kota" class="form-control" value="<?= esc($kotaDefault) ?>" placeholder="Contoh: Bandung" oninput="updatePreviewTitiMangsa()">
+                </div>
+                <div class="mb-3">
+                    <label class="small font-weight-bold">Tanggal Titi Mangsa</label>
+                    <input type="date" id="cetak_tanggal" class="form-control" value="<?= date('Y-m-d') ?>" oninput="updatePreviewTitiMangsa()">
+                </div>
+                <div class="p-2 bg-light border rounded text-center small">
+                    Hasil: <strong id="preview_titi_mangsa" class="text-primary"><?= esc($titiMangsaDefault) ?></strong>
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm font-weight-bold" onclick="prosesCetakPdf()">🖨️ Buka Halaman Cetak</button>
+            </div>
+        </div></div>
     </div>
 
     <!-- ========================================================= -->
@@ -300,7 +356,7 @@
                         </div>
                         <div class="col-md-4 mb-3">
                             <label class="small font-weight-bold">Kode TP (Manual)</label>
-                            <input type="text" name="kode_tp" class="form-control" placeholder="Contoh: TP.1.1" dir="auto">
+                            <input type="text" name="kode_tp" id="ta_kode" class="form-control" placeholder="Contoh: 7.1" dir="auto" oninput="updateKodeIktpPreview('tambah-iktp-list', 'ta_kode')">
                         </div>
                         <div class="col-md-2 mb-3">
                             <label class="small font-weight-bold">JP</label>
@@ -312,13 +368,17 @@
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-12 mb-3">
                             <label class="small font-weight-bold">Tujuan Pembelajaran (TP)</label>
-                            <textarea name="tujuan_pembelajaran" class="form-control" rows="3" required dir="auto"></textarea>
+                            <textarea name="tujuan_pembelajaran" class="form-control" rows="2" required dir="auto"></textarea>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="small font-weight-bold">Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</label>
-                            <textarea name="iktp" class="form-control" rows="3" required dir="auto"></textarea>
+                        <div class="col-md-12 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="small font-weight-bold mb-0">Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</label>
+                                <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" onclick="tambahBarisIktp('tambah-iktp-list', 'ta_kode')">➕ Tambah IKTP</button>
+                            </div>
+                            <div id="tambah-iktp-list"></div>
+                            <small class="text-muted">Kode IKTP dibuat otomatis dari Kode TP (contoh: TP <b>7.1</b> → <b>7.1.1</b>, <b>7.1.2</b>, dst.).</small>
                         </div>
                     </div>
                     <div class="row">
@@ -363,7 +423,7 @@
                         </div>
                         <div class="col-md-4 mb-3">
                             <label class="small font-weight-bold">Kode TP (Manual)</label>
-                            <input type="text" name="kode_tp" id="ea_kode" class="form-control" dir="auto">
+                            <input type="text" name="kode_tp" id="ea_kode" class="form-control" placeholder="Contoh: 7.1" dir="auto" oninput="updateKodeIktpPreview('edit-iktp-list', 'ea_kode')">
                         </div>
                         <div class="col-md-2 mb-3">
                             <label class="small font-weight-bold">JP</label>
@@ -375,13 +435,17 @@
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-12 mb-3">
                             <label class="small font-weight-bold">Tujuan Pembelajaran (TP)</label>
-                            <textarea name="tujuan_pembelajaran" id="ea_tp" class="form-control" rows="3" required dir="auto"></textarea>
+                            <textarea name="tujuan_pembelajaran" id="ea_tp" class="form-control" rows="2" required dir="auto"></textarea>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="small font-weight-bold">Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</label>
-                            <textarea name="iktp" id="ea_iktp" class="form-control" rows="3" required dir="auto"></textarea>
+                        <div class="col-md-12 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="small font-weight-bold mb-0">Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</label>
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="tambahBarisIktp('edit-iktp-list', 'ea_kode')">➕ Tambah IKTP</button>
+                            </div>
+                            <div id="edit-iktp-list"></div>
+                            <small class="text-muted">Kode IKTP dibuat otomatis dari Kode TP (contoh: TP <b>7.1</b> → <b>7.1.1</b>, <b>7.1.2</b>, dst.).</small>
                         </div>
                     </div>
                     <div class="row">
@@ -402,20 +466,124 @@
         </div></div>
     </div>
 
+    <div id="jp-config" data-total-jp="<?= esc($totalJpTersedia ?? 0) ?>" style="display: none;"></div>
+
     <script src="<?= base_url('assets/js/bootstrap.bundle.min.js') ?>"></script>
     <script src="<?= base_url('assets/js/adminlte.min.js') ?>"></script>
 
     <script>
-        const mapelIdAktif = "<?= esc($selectedMapelId ?? '') ?>";
-        const kelasIdAktif = "<?= esc($selectedKelasId ?? '') ?>";
-        const totalJpSemester = parseInt("<?= ($totalJpTersedia ?? 0) ?>") || 0;
+        const totalJpSemester = parseInt(document.getElementById('jp-config').getAttribute('data-total-jp')) || 0;
 
-        // Reload halaman saat filter Mapel / Kelas diganti
+        // ============================================================
+        // KONTROL MODAL CETAK & TITI MANGSA
+        // ============================================================
+        const namaBulanIndo = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        function formatTitiMangsaCetak() {
+            const kota = (document.getElementById('cetak_kota')?.value.trim()) || 'Bandung';
+            const rawDate = document.getElementById('cetak_tanggal')?.value || '';
+            if (!rawDate) return `${kota}, ....................................`;
+
+            const parts = rawDate.split('-');
+            if (parts.length === 3) {
+                const hari = parseInt(parts[2], 10);
+                const bulan = namaBulanIndo[parseInt(parts[1], 10) - 1] || parts[1];
+                return `${kota}, ${hari} ${bulan} ${parts[0]}`;
+            }
+            return `${kota}, ${rawDate}`;
+        }
+
+        function updatePreviewTitiMangsa() {
+            const preview = document.getElementById('preview_titi_mangsa');
+            if (preview) preview.textContent = formatTitiMangsaCetak();
+        }
+
+        function prosesCetakPdf() {
+            const baseUrl = document.getElementById('app-data').getAttribute('data-url-reload');
+            const mapelId = document.getElementById('mapel_id').value;
+            const kelasId = document.getElementById('kelas_id').value;
+            const titiMangsa = encodeURIComponent(formatTitiMangsaCetak());
+
+            const modalEl = document.getElementById('modalCetakTitiMangsa');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+                const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) modalInstance.hide();
+            }
+
+            window.open(`${baseUrl}?mapel_id=${mapelId}&kelas_id=${kelasId}&print=1&titi_mangsa=${titiMangsa}`, '_blank');
+        }
+
+        document.getElementById('modalCetakTitiMangsa')?.addEventListener('shown.bs.modal', updatePreviewTitiMangsa);
+
+        // ============================================================
+        // RELOAD FILTER MAPEL & KELAS
+        // ============================================================
         function reloadTabel() {
             const b = document.getElementById('app-data').getAttribute('data-url-reload');
             const m = document.getElementById('mapel_id').value;
             const k = document.getElementById('kelas_id').value;
             if (m && k) window.location.href = b + "?mapel_id=" + m + "&kelas_id=" + k;
+        }
+
+        // Update otomatis label nomor IKTP (misal 7.1.1, 7.1.2, ...) berdasarkan input Kode TP
+        function updateKodeIktpPreview(containerId, kodeInputId) {
+            const container = document.getElementById(containerId);
+            const kodeInput = document.getElementById(kodeInputId);
+            if (!container) return;
+
+            const kodeTp = kodeInput ? kodeInput.value.trim() : '';
+            const badges = container.querySelectorAll('.iktp-kode-badge');
+
+            badges.forEach((badge, index) => {
+                badge.textContent = kodeTp !== '' ? `${kodeTp}.${index + 1}` : `${index + 1}`;
+            });
+        }
+
+        // Fungsi Tambah Baris IKTP Dinamis (penomoran otomatis mengikuti Kode TP)
+        function tambahBarisIktp(containerId, kodeInputId, deskripsi = '') {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            const row = document.createElement('div');
+            row.className = 'input-group input-group-sm mb-2 iktp-row';
+
+            const labelKode = document.createElement('span');
+            labelKode.className = 'input-group-text bg-light fw-bold text-success iktp-kode-badge';
+            labelKode.style.minWidth = '72px';
+            labelKode.style.justifyContent = 'center';
+
+            const inputDesk = document.createElement('input');
+            inputDesk.type = 'text';
+            inputDesk.name = 'iktp_deskripsi[]';
+            inputDesk.className = 'form-control';
+            inputDesk.placeholder = 'Tulis deskripsi indikator (IKTP)...';
+            inputDesk.dir = 'auto';
+            inputDesk.required = true;
+            inputDesk.value = deskripsi || '';
+
+            const btnHapus = document.createElement('button');
+            btnHapus.type = 'button';
+            btnHapus.className = 'btn btn-outline-danger';
+            btnHapus.textContent = '×';
+            btnHapus.title = 'Hapus baris IKTP';
+            btnHapus.onclick = function () {
+                if (container.querySelectorAll('.iktp-row').length > 1) {
+                    row.remove();
+                    updateKodeIktpPreview(containerId, kodeInputId);
+                } else {
+                    inputDesk.value = '';
+                }
+            };
+
+            row.appendChild(labelKode);
+            row.appendChild(inputDesk);
+            row.appendChild(btnHapus);
+            container.appendChild(row);
+
+            updateKodeIktpPreview(containerId, kodeInputId);
         }
 
         // Auto-Fill Modal Edit Elemen CP
@@ -427,7 +595,7 @@
             });
         });
 
-        // Auto-Fill Modal Edit ATP & Auto-Select Dropdown Elemen
+        // Auto-Fill Modal Edit ATP (termasuk daftar multi-IKTP & kode otomatisnya)
         document.querySelectorAll('.btn-edit-analisis').forEach(b => {
             b.addEventListener('click', function () {
                 document.getElementById('edit_analisis_id').value = this.getAttribute('data-id');
@@ -435,9 +603,28 @@
                 document.getElementById('ea_jp').value = this.getAttribute('data-jp');
                 document.getElementById('ea_pertemuan').value = this.getAttribute('data-pertemuan');
                 document.getElementById('ea_tp').value = this.getAttribute('data-tp');
-                document.getElementById('ea_iktp').value = this.getAttribute('data-iktp');
                 document.getElementById('ea_kbc').value = this.getAttribute('data-kbc');
                 document.getElementById('ea_pendekatan').value = this.getAttribute('data-pendekatan');
+
+                // Isi ulang baris IKTP
+                const editList = document.getElementById('edit-iktp-list');
+                editList.innerHTML = '';
+                let iktpArr = [];
+                try {
+                    iktpArr = JSON.parse(this.getAttribute('data-iktp-json') || '[]');
+                } catch (e) {
+                    iktpArr = [];
+                }
+
+                if (iktpArr.length > 0) {
+                    iktpArr.forEach(item => {
+                        tambahBarisIktp('edit-iktp-list', 'ea_kode', item.deskripsi_iktp || '');
+                    });
+                } else {
+                    tambahBarisIktp('edit-iktp-list', 'ea_kode', '');
+                }
+
+                updateKodeIktpPreview('edit-iktp-list', 'ea_kode');
 
                 let selectedElemenText = this.getAttribute('data-elemen');
                 let selectDraft = document.getElementById('ea_draft_id');
@@ -493,7 +680,15 @@
                 lblJp.className = "text-center text-success font-weight-bold";
             }
         }
-        document.addEventListener("DOMContentLoaded", kalkulasiJP);
+
+        document.addEventListener("DOMContentLoaded", function () {
+            kalkulasiJP();
+            const tambahList = document.getElementById('tambah-iktp-list');
+            if (tambahList && tambahList.children.length === 0) {
+                tambahBarisIktp('tambah-iktp-list', 'ta_kode', '');
+                tambahBarisIktp('tambah-iktp-list', 'ta_kode', '');
+            }
+        });
     </script>
 </body>
 </html>

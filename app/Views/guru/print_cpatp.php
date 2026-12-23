@@ -48,6 +48,9 @@
         table { width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed; word-wrap: break-word; }
         th, td { border: 1px solid #000; padding: 5px 6px; vertical-align: top; font-size: 10.5px; line-height: 1.3; }
         th { background-color: #f4f4f4 !important; font-weight: bold; text-align: center; vertical-align: middle; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .iktp-list { list-style: none; margin: 0; padding: 0; }
+        .iktp-list li { margin-bottom: 3px; }
+        .iktp-list li:last-child { margin-bottom: 0; }
 
         /* TANDA TANGAN SECTION */
         .signature-section { font-size: 12px; margin-top: 30px; padding: 0 30px; page-break-inside: avoid; }
@@ -200,7 +203,26 @@
                             <td class="font-weight-bold" dir="auto"><?= esc($dt['elemen_cp'] ?? '-') ?></td>
                             <td class="text-center font-weight-bold" dir="auto"><?= esc($dt['kode_tp'] ?? '-') ?></td>
                             <td dir="auto"><?= nl2br(esc($dt['tujuan_pembelajaran'] ?? '')) ?></td>
-                            <td dir="auto"><?= nl2br(esc($dt['iktp'] ?? $dt['kktp'] ?? '')) ?></td>
+                            <td dir="auto">
+                                <?php if (!empty($dt['iktp_list'])): ?>
+                                    <ul class="iktp-list">
+                                        <?php foreach ($dt['iktp_list'] as $idx => $ik): ?>
+                                            <?php
+                                                $kodeTpRow = trim((string) ($dt['kode_tp'] ?? ''));
+                                                $kodeIktpTampil = !empty($ik['kode_iktp'])
+                                                    ? $ik['kode_iktp']
+                                                    : ($kodeTpRow !== '' ? $kodeTpRow . '.' . ($idx + 1) : ($idx + 1));
+                                            ?>
+                                            <li>
+                                                <strong><?= esc($kodeIktpTampil) ?></strong>
+                                                <?= esc($ik['deskripsi_iktp'] ?? '') ?>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <?= nl2br(esc($dt['iktp'] ?? $dt['kktp'] ?? '')) ?>
+                                <?php endif; ?>
+                            </td>
                             <td dir="auto"><?= nl2br(esc($dt['insersi_kbc'] ?? $dt['lingkup_materi'] ?? '')) ?></td>
                             <td class="text-center font-weight-bold"><?= $jp ?></td>
                             <td class="text-center font-weight-bold"><?= $pert ?></td>
@@ -251,7 +273,7 @@
         let ttdPosX = 0; let ttdPosY = 0; let ttdScale = 0.85; 
         const imgTtdGuru = document.getElementById('ttd-guru');
 
-        // State Kepala (left awal diset ke -25px sesuai print_analisis_cp.php)
+        // State Kepala (left awal diset ke -25px)
         let kamadPosX = -25; let kamadPosY = 0; let kamadScale = 0.85;
         const imgTtdKamad = document.getElementById('ttd-kamad');
 
@@ -297,7 +319,6 @@
             var exportSource = document.getElementById('exportContent');
             var cloneDiv = exportSource.cloneNode(true);
             
-            // Hapus spasi berlebih
             var textElements = cloneDiv.querySelectorAll('h5, h6, p');
             for (var i = 0; i < textElements.length; i++) {
                 textElements[i].style.margin = '0px';
@@ -305,7 +326,6 @@
                 textElements[i].style.lineHeight = '1';
             }
 
-            // Garis tabel
             var tables = cloneDiv.getElementsByTagName('table');
             for (var i = 0; i < tables.length; i++) {
                 tables[i].setAttribute('border', '1');
@@ -315,7 +335,6 @@
                 tables[i].style.marginBottom = '10px';
             }
             
-            // Tabel Info
             var infoTables = cloneDiv.getElementsByClassName('info-table');
             for (var i = 0; i < infoTables.length; i++) {
                 infoTables[i].setAttribute('border', '0');
@@ -327,7 +346,6 @@
                 }
             }
 
-            // Kunci ukuran zoom gambar TTD ke piksel
             var originalImgs = exportSource.getElementsByTagName('img');
             var cloneImgs = cloneDiv.getElementsByTagName('img');
             for (var i = 0; i < originalImgs.length; i++) {
@@ -341,7 +359,6 @@
                 cloneImgs[i].style.marginBottom = '0px';
             }
 
-            // Layout Kop Surat
             var cloneHeader = cloneDiv.querySelector('.header-container');
             if (cloneHeader) {
                 var headerImgs = cloneHeader.getElementsByTagName('img');
@@ -356,7 +373,6 @@
                 cloneHeader.outerHTML = headerTable;
             }
 
-            // Layout Tanda Tangan
             var cloneSig = cloneDiv.querySelector('.signature-section');
             if (cloneSig) {
                 var leftContent = cloneSig.children[0].innerHTML;
@@ -367,19 +383,16 @@
                 cloneSig.outerHTML = sigTable;
             }
 
-            // Style Ms. Word (Landscape & Narrow Margin)
             var msoStyles = "<style>" +
                             "@page WordSection1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 36.0pt 36.0pt 36.0pt 36.0pt; mso-header-margin: 36.0pt; mso-footer-margin: 36.0pt; mso-paper-source: 0; }" +
                             "div.WordSection1 { page: WordSection1; }" +
                             "table { font-size: 10.5px; font-family: 'Times New Roman', Times, serif; }" +
                             "</style>";
 
-            // Format Akhir
             var preHtml = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>CP dan ATP</title>" + msoStyles + "</head><body><div class='WordSection1'>";
             var postHtml = "</div></body></html>";
             var html = preHtml + cloneDiv.innerHTML + postHtml;
 
-            // Eksekusi Unduhan
             var blob = new Blob(['\ufeff', html], { type: 'application/msword' });
             var downloadLink = document.createElement("a");
             document.body.appendChild(downloadLink);

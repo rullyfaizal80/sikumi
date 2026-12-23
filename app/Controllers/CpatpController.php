@@ -97,7 +97,7 @@ class CpatpController extends BaseController
                 ->orderBy('id', 'ASC')
                 ->get()->getResultArray();
 
-            // Ambil Data Tabel B: Alur Tujuan Pembelajaran (ATP) - menggunakan tabel baru kurikulum_atp_details
+            // Ambil Data Tabel B: Alur Tujuan Pembelajaran (ATP)
             $analisisData = $db->table('kurikulum_atp_details d')
                 ->select('d.*, h.elemen_cp')
                 ->join('kurikulum_cp_headers h', 'h.id = d.header_id')
@@ -108,6 +108,36 @@ class CpatpController extends BaseController
                 ->orderBy('h.id', 'ASC')
                 ->orderBy('d.id', 'ASC')
                 ->get()->getResultArray();
+
+            // Ambil semua IKTP dari tabel kurikulum_atp_iktp lalu tempelkan ke masing-masing baris TP
+            $atpIds = array_column($analisisData, 'id');
+            $iktpMap = [];
+            if (!empty($atpIds) && $db->tableExists('kurikulum_atp_iktp')) {
+                $iktpRows = $db->table('kurikulum_atp_iktp')
+                    ->whereIn('atp_detail_id', $atpIds)
+                    ->orderBy('id', 'ASC')
+                    ->get()->getResultArray();
+
+                foreach ($iktpRows as $row) {
+                    $iktpMap[$row['atp_detail_id']][] = $row;
+                }
+            }
+
+            foreach ($analisisData as &$dt) {
+                $kodeTpBersih = trim((string) ($dt['kode_tp'] ?? ''));
+                $listIktp = $iktpMap[$dt['id']] ?? [];
+
+                // Fallback jika data lama belum punya kode_iktp
+                foreach ($listIktp as $idx => &$ik) {
+                    if (empty($ik['kode_iktp'])) {
+                        $ik['kode_iktp'] = $kodeTpBersih !== '' ? $kodeTpBersih . '.' . ($idx + 1) : (string) ($idx + 1);
+                    }
+                }
+                unset($ik);
+
+                $dt['iktp_list'] = $listIktp;
+            }
+            unset($dt);
         }
 
         // ==============================================================
@@ -117,6 +147,12 @@ class CpatpController extends BaseController
         $titiMangsa    = $db->tableExists('settings') ? $db->table('settings')->where('key', 'kaldik_titi_mangsa')->get()->getRowArray() : null;
         $kepalaSekolah = $db->tableExists('settings') ? $db->table('settings')->where('key', 'kaldik_kepala_nama')->get()->getRowArray() : null;
         $npkKepala     = $db->tableExists('settings') ? $db->table('settings')->where('key', 'kaldik_kepala_npk')->get()->getRowArray() : null;
+
+        // Prioritaskan titi mangsa yang diinput dari modal cetak pada cpatp.php
+        $titiMangsaInput = trim((string) $this->request->getGet('titi_mangsa'));
+        $titiMangsaFinal = $titiMangsaInput !== ''
+            ? $titiMangsaInput
+            : ($titiMangsa ? $titiMangsa['value'] : 'Bandung, ' . date('d F Y'));
 
         $guruNpk = '-';
         $namaGuruCetak = '.....................................';
@@ -160,7 +196,7 @@ class CpatpController extends BaseController
 
             // Variabel khusus cetak
             'namaMadrasah'    => $namaMadrasah ? $namaMadrasah['value'] : 'MTs MIFTAHUL HUDA (MIMHa)',
-            'titiMangsa'      => $titiMangsa ? $titiMangsa['value'] : 'Bandung, ' . date('d F Y'),
+            'titiMangsa'      => $titiMangsaFinal,
             'kepalaNama'      => $kepalaSekolah ? $kepalaSekolah['value'] : 'Rully Faizal, S.T.',
             'kepalaNpk'       => $npkKepala ? $npkKepala['value'] : '-',
             'guruNpk'         => $guruNpk,
@@ -385,8 +421,38 @@ class CpatpController extends BaseController
         return $minTotalJp ?? 0;
     }
 
+    /**
+     * FUNGSI PRIVATE: Menyusun array IKTP beserta kode otomatis berdasarkan Kode TP
+     * Contoh: kode_tp = "7.1" -> "7.1.1", "7.1.2", dst.
+     */
+    private function _buildIktpList(string $kodeTp, array $iktpDeskripsi): array
+    {
+        $kodeTpBersih = trim($kodeTp);
+        $hasil = [];
+        $nomor = 1;
+
+        foreach ($iktpDeskripsi as $teks) {
+            $teksTrim = trim((string) $teks);
+            if ($teksTrim === '') {
+                continue;
+            }
+
+            $kodeIktp = $kodeTpBersih !== '' ? $kodeTpBersih . '.' . $nomor : (string) $nomor;
+
+            $hasil[] = [
+                'kode_iktp'        => $kodeIktp,
+                'deskripsi_iktp'   => $teksTrim,
+                'urutan_pertemuan' => 1,
+            ];
+            $nomor++;
+        }
+
+        return $hasil;
+    }
+
     // =========================================================================
     // CRUD TABEL B: ALUR TUJUAN PEMBELAJARAN (ATP) -> kurikulum_atp_details
+    //               & MULTI-IKTP -> kurikulum_atp_iktp
     // =========================================================================
     public function save_analisis_manual()
     {
@@ -435,11 +501,21 @@ class CpatpController extends BaseController
             $headerId = $header['id'];
         }
 
+        $kodeTp = trim((string) $this->request->getPost('kode_tp'));
+        $iktpDeskripsi = $this->request->getPost('iktp_deskripsi') ?? [];
+        $iktpListBersih = $this->_buildIktpList($kodeTp, is_array($iktpDeskripsi) ? $iktpDeskripsi : []);
+
+        // Simpan teks gabungan sebagai backup di kolom iktp lama
+        $iktpBackupText = implode("\n", array_map(
+            fn($item) => $item['kode_iktp'] . ' ' . $item['deskripsi_iktp'],
+            $iktpListBersih
+        ));
+
         $db->table('kurikulum_atp_details')->insert([
             'header_id'           => $headerId,
-            'kode_tp'             => $this->request->getPost('kode_tp'),
+            'kode_tp'             => $kodeTp,
             'tujuan_pembelajaran' => $this->request->getPost('tujuan_pembelajaran'),
-            'iktp'                => $this->request->getPost('iktp') ?? $this->request->getPost('kktp'),
+            'iktp'                => $iktpBackupText,
             'insersi_kbc'         => $this->request->getPost('insersi_kbc') ?? $this->request->getPost('lingkup_materi'),
             'estimasi_jp'         => (int) $this->request->getPost('estimasi_jp'),
             'jumlah_pertemuan'    => max(1, (int) $this->request->getPost('jumlah_pertemuan')),
@@ -447,7 +523,20 @@ class CpatpController extends BaseController
             'created_at'          => date('Y-m-d H:i:s')
         ]);
 
-        return redirect()->back()->with('success', 'Data ATP berhasil ditambahkan.');
+        $atpDetailId = $db->insertID();
+        if ($atpDetailId && !empty($iktpListBersih) && $db->tableExists('kurikulum_atp_iktp')) {
+            foreach ($iktpListBersih as $item) {
+                $db->table('kurikulum_atp_iktp')->insert([
+                    'atp_detail_id'    => $atpDetailId,
+                    'kode_iktp'        => $item['kode_iktp'],
+                    'deskripsi_iktp'   => $item['deskripsi_iktp'],
+                    'urutan_pertemuan' => $item['urutan_pertemuan'],
+                    'created_at'       => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
+
+        return redirect()->back()->with('success', 'Data ATP dan IKTP berhasil ditambahkan.');
     }
 
     public function update_analisis_manual()
@@ -509,17 +598,41 @@ class CpatpController extends BaseController
             $headerId = $header['id'];
         }
 
+        $kodeTp = trim((string) $this->request->getPost('kode_tp'));
+        $iktpDeskripsi = $this->request->getPost('iktp_deskripsi') ?? [];
+        $iktpListBersih = $this->_buildIktpList($kodeTp, is_array($iktpDeskripsi) ? $iktpDeskripsi : []);
+
+        // Simpan teks gabungan sebagai backup di kolom iktp lama
+        $iktpBackupText = implode("\n", array_map(
+            fn($item) => $item['kode_iktp'] . ' ' . $item['deskripsi_iktp'],
+            $iktpListBersih
+        ));
+
         $db->table('kurikulum_atp_details')->where('id', $detailId)->update([
             'header_id'           => $headerId,
-            'kode_tp'             => $this->request->getPost('kode_tp'),
+            'kode_tp'             => $kodeTp,
             'tujuan_pembelajaran' => $this->request->getPost('tujuan_pembelajaran'),
-            'iktp'                => $this->request->getPost('iktp') ?? $this->request->getPost('kktp'),
+            'iktp'                => $iktpBackupText,
             'insersi_kbc'         => $this->request->getPost('insersi_kbc') ?? $this->request->getPost('lingkup_materi'),
             'estimasi_jp'         => (int) $this->request->getPost('estimasi_jp'),
             'jumlah_pertemuan'    => max(1, (int) $this->request->getPost('jumlah_pertemuan')),
             'pendekatan_kktp'     => $this->request->getPost('pendekatan_kktp') ?? $this->request->getPost('aktivitas'),
             'updated_at'          => date('Y-m-d H:i:s')
         ]);
+
+        // Reset lalu simpan ulang seluruh IKTP milik TP ini beserta kode otomatisnya
+        if ($db->tableExists('kurikulum_atp_iktp')) {
+            $db->table('kurikulum_atp_iktp')->where('atp_detail_id', $detailId)->delete();
+            foreach ($iktpListBersih as $item) {
+                $db->table('kurikulum_atp_iktp')->insert([
+                    'atp_detail_id'    => $detailId,
+                    'kode_iktp'        => $item['kode_iktp'],
+                    'deskripsi_iktp'   => $item['deskripsi_iktp'],
+                    'urutan_pertemuan' => $item['urutan_pertemuan'],
+                    'created_at'       => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
 
         // Bersihkan header lama jika sudah tidak punya detail lagi
         if ($detailLama['header_id'] != $headerId) {
@@ -529,7 +642,7 @@ class CpatpController extends BaseController
             }
         }
 
-        return redirect()->back()->with('success', 'Data ATP berhasil diperbarui.');
+        return redirect()->back()->with('success', 'Data ATP dan IKTP berhasil diperbarui.');
     }
 
     public function delete_analisis_manual($id)
@@ -546,13 +659,19 @@ class CpatpController extends BaseController
 
         if ($detail) {
             $headerId = $detail['header_id'];
+
+            // Hapus seluruh IKTP terkait secara manual terlebih dahulu
+            if ($db->tableExists('kurikulum_atp_iktp')) {
+                $db->table('kurikulum_atp_iktp')->where('atp_detail_id', $id)->delete();
+            }
+
             $db->table('kurikulum_atp_details')->where('id', $id)->delete();
 
             $cekSisaDetail = $db->table('kurikulum_atp_details')->where('header_id', $headerId)->countAllResults();
             if ($cekSisaDetail == 0) {
                 $db->table('kurikulum_cp_headers')->where('id', $headerId)->delete();
             }
-            return redirect()->back()->with('success', 'Data ATP berhasil dihapus.');
+            return redirect()->back()->with('success', 'Data ATP beserta IKTP-nya berhasil dihapus.');
         }
 
         return redirect()->back()->with('error', 'Data ATP tidak ditemukan.');
