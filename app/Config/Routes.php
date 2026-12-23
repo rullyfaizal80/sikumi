@@ -419,3 +419,16 @@ $routes->get('guru/nilai-asas', 'NilaiAsasController::index');
 $routes->post('guru/nilai-asas/simpan', 'NilaiAsasController::simpanNilai');
 
 $routes->get('siswa/nilai-asas', 'NilaiAsasSiswaController::index');
+
+// Routes Pramuka
+$routes->group('guru/', static function($routes) {
+ $routes->get('cpatp', 'CpatpController::analisis_cp');
+$routes->post('cpatp/save-draft-elemen', 'CpatpController::save_draft_elemen');
+$routes->post('cpatp/update-draft-elemen', 'CpatpController::update_draft_elemen');
+$routes->get('cpatp/delete-draft-elemen/(:num)', 'CpatpController::delete_draft_elemen/$1');
+$routes->post('cpatp/copy-draft-elemen', 'CpatpController::copy_draft_elemen');
+$routes->post('cpatp/save-analisis-manual', 'CpatpController::save_analisis_manual');
+$routes->post('cpatp/update-analisis-manual', 'CpatpController::update_analisis_manual');
+$routes->get('cpatp/delete-analisis-manual/(:num)', 'CpatpController::delete_analisis_manual/$1');
+$routes->post('cpatp/reset-analisis-cp', 'CpatpController::reset_analisis_cp');
+});
