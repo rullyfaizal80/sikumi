@@ -256,9 +256,9 @@
                         <td style="width: 12px; padding: 0; vertical-align: top; padding-top: 2px;">
                             <span style="display: block; width: 8px; height: 8px; border-radius: 2px; background-color: <?= $ag['color_hex'] ?>; border: 1px solid #777; -webkit-print-color-adjust: exact; print-color-adjust: exact;"></span>
                         </td>
-                        <td style="width: 105px; min-width: 105px; max-width: 105px; padding: 0; vertical-align: top; white-space: nowrap; overflow: hidden;" class="font-weight-bold text-dark"><?= $tglText ?></td>
-                        <td style="width: 8px; padding: 0; vertical-align: top;" class="font-weight-bold text-center text-dark">:</td>
-                        <td style="padding: 0; vertical-align: top; padding-left: 3px;" class="text-dark"><?= esc($ag['event_name']) ?></td>
+                        <td style="width: 80px; min-width: 80px; max-width: 80px; padding: 0; vertical-align: top; white-space: nowrap;" class="font-weight-bold text-dark"><?= $tglText ?></td>
+                        <td style="width: 6px; padding: 0; vertical-align: top;" class="font-weight-bold text-center text-dark">:</td>
+                        <td style="padding: 0; vertical-align: top; padding-left: 2px;" class="text-dark"><?= esc($ag['event_name']) ?></td>
                     </tr>
                 </table>
                 <?php endforeach; ?>
